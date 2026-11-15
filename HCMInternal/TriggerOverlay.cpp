@@ -26,6 +26,7 @@ private:
 	ScopedCallback<ToggleEvent> triggerOverlayCheckFlashMissCallback;
 	ScopedCallback<ToggleEvent> triggerOverlayMessageOnCheckHitCallback;
 	ScopedCallback<ToggleEvent> triggerOverlayMessageOnCheckMissCallback;
+	ScopedCallback<eventpp::CallbackList<void(const MCCState&)>> mGameStateChangedCallback;
 
 	// injected services
 	std::weak_ptr<Render3DEventProvider> render3DEventProviderWeak;
@@ -92,7 +93,18 @@ private:
 	// data
 	std::atomic_bool renderingMutex = false;
 
+	void onGameStateChange(const MCCState&)
+	{
+		lockOrThrow(settingsWeak, settings);
+		onToggleChange(settings->triggerOverlayToggle->GetValue(), false);
+	}
+
 	void onToggleChange(bool& newValue)
+	{
+		onToggleChange(newValue, true);
+	}
+
+	void onToggleChange(bool& newValue, bool announce)
 	{
 		lockOrThrow(mccStateHookWeak, mccStateHook);
 		if (mccStateHook->isGameCurrentlyPlaying((GameState)gameT) == false)
@@ -132,14 +144,17 @@ private:
 		}
 
 
-		try
+		if (announce)
 		{
-			lockOrThrow(messagesGUIWeak, messages);
-			messages->addMessage(newValue ? "Trigger Overlay enabled." : "Trigger Overlay disabled.");
-		}
-		catch (HCMRuntimeException ex)
-		{
-			runtimeExceptions->handleMessage(ex);
+			try
+			{
+				lockOrThrow(messagesGUIWeak, messages);
+				messages->addMessage(newValue ? "Trigger Overlay enabled." : "Trigger Overlay disabled.");
+			}
+			catch (HCMRuntimeException ex)
+			{
+				runtimeExceptions->handleMessage(ex);
+			}
 		}
 
 	}
@@ -419,6 +434,7 @@ public:
 		triggerOverlayCheckFlashMissCallback(dicon.Resolve<SettingsStateAndEvents>().lock()->triggerOverlayCheckMissToggle->valueChangedEvent, [this](bool& n) {onUpdateTriggerLastCheckedSettingChanged(); }),
 		triggerOverlayMessageOnCheckHitCallback(dicon.Resolve<SettingsStateAndEvents>().lock()->triggerOverlayMessageOnCheckHit->valueChangedEvent, [this](bool& n) {onUpdateTriggerLastCheckedSettingChanged(); }),
 		triggerOverlayMessageOnCheckMissCallback(dicon.Resolve<SettingsStateAndEvents>().lock()->triggerOverlayMessageOnCheckMiss->valueChangedEvent, [this](bool& n) {onUpdateTriggerLastCheckedSettingChanged(); }),
+		mGameStateChangedCallback(dicon.Resolve<IMCCStateHook>().lock()->getMCCStateChangedEvent(), [this](const MCCState& n) {onGameStateChange(n); }),
 		runtimeExceptions(dicon.Resolve<RuntimeExceptionHandler>()),
 		messagesGUIWeak(dicon.Resolve<IMessagesGUI>()),
 		settingsWeak(dicon.Resolve<SettingsStateAndEvents>()),
