@@ -505,6 +505,7 @@
     <ClInclude Include="GUIInvulnerability.h" />
     <ClInclude Include="IAnchorPoint.h" />
     <ClInclude Include="IGUIElement.h" />
+    <ClInclude Include="GUIChildWindowFlags.h" />
     <ClInclude Include="GUIElementConstructor.h" />
     <ClInclude Include="GuiElementEnum.h" />
     <ClInclude Include="GUIRequiredServices.h" />
