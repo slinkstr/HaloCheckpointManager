@@ -121,6 +121,9 @@ const std::map <GUIElementEnum, std::vector<OptionalCheatEnum>> GUIRequiredServi
 	},
 
 	
+	{GUIElementEnum::goldenMoaModeGUI,
+			{OptionalCheatEnum::GoldenMoaOverride}
+	},
 	{GUIElementEnum::speedhackGUI,
 			{OptionalCheatEnum::Speedhack} 
 	},

@@ -122,6 +122,7 @@
 		((consoleCommandFontSize, (ALL_SUPPORTED_GAMES)))\
 		((consoleCommandExecuteBuffer, (ALL_SUPPORTED_GAMES)))\
 	((disableBarriersToggle, (THIRD_GEN)))\
+	((goldenMoaModeGUI, (ALL_SUPPORTED_GAMES)))\
 	((soundClassGainAdjusterToggle, (Halo1)))\
 	((soundClassGainAdjusterSettings, (Halo1)))\
 		((soundClassGainDialog, (Halo1)))\
