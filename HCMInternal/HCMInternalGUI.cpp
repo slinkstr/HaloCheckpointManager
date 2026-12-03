@@ -210,7 +210,9 @@ void HCMInternalGUI::primaryRender()
 
 
 
-		ImGuiWindowFlags blockInputsIfNoCursor = *mIsCursorShowing == true ? ImGuiWindowFlags_None : ImGuiWindowFlags_NoMouseInputs;
+		// MCC leaves isCursorShowing false on the splash screen and first main menu after injection, even with the cursor visible.
+		bool isInGame                          = mccStateHook->getCurrentMCCState().currentPlayState == PlayState::Ingame;
+		ImGuiWindowFlags blockInputsIfNoCursor = isInGame && !*mIsCursorShowing ? ImGuiWindowFlags_NoMouseInputs : ImGuiWindowFlags_None;
 		GUIChildWindowFlags = blockInputsIfNoCursor;
 
 		ImGui::SetNextWindowCollapsed(!m_WindowOpen);
