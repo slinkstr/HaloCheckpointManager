@@ -107,6 +107,7 @@
 #include "GameEngineFunctions.h"
 #include "GameEngineDetail.h"
 #include "ForceMissionRestart.h"
+#include "GoldenMoaOverride.h"
 
 
 #include "DIContainer.h"
