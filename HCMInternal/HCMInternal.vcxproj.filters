@@ -619,6 +619,9 @@
     <ClInclude Include="OBSBypassCheck.h">
       <Filter>Services\OptionalCheats\Implementations</Filter>
     </ClInclude>
+    <ClInclude Include="SkipLobbyCountdown.h">
+      <Filter>Services\OptionalCheats\Implementations</Filter>
+    </ClInclude>
     <ClInclude Include="SetPlayerHealth.h">
       <Filter>Services\OptionalCheats\Implementations</Filter>
     </ClInclude>

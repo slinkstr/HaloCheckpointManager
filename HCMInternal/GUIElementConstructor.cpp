@@ -135,6 +135,7 @@ private:
 						createNestedElement(GUIElementEnum::showGUIFailuresGUI),
 						createNestedElement(GUIElementEnum::OBSBypassToggleGUI),
 						createNestedElement(GUIElementEnum::HideWatermarkGUI),
+						createNestedElement(GUIElementEnum::skipLobbyCountdownToggleGUI),
 						}));
 
 				case GUIElementEnum::toggleGUIHotkeyGUI:
@@ -220,6 +221,10 @@ private:
 				case GUIElementEnum::HideWatermarkIncludeMessagesGUI:
 					return std::optional<std::shared_ptr<IGUIElement>>(std::make_shared<GUISimpleToggle<false>>
 						(game, ToolTipCollection("Hides the HCM message log too."), std::nullopt, "Also hide HCM messages", settings->hideWatermarkHideMessages));
+
+				case GUIElementEnum::skipLobbyCountdownToggleGUI:
+					return std::optional<std::shared_ptr<IGUIElement>>(std::make_shared<GUISimpleToggle<false>>
+						(game, ToolTipCollection("Starts missions immediately instead of after the lobby countdown"), std::nullopt, "Skip lobby countdown", settings->skipLobbyCountdownToggle));
 
 
 			case GUIElementEnum::saveManagementHeadingGUI:
