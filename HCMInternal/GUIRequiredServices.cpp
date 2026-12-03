@@ -303,7 +303,23 @@ const std::map <GUIElementEnum, std::vector<OptionalCheatEnum>> GUIRequiredServi
 { OptionalCheatEnum::GetAggroData}
 	},
 
+				{ GUIElementEnum::display2DInfoTrackRNG,
+{ OptionalCheatEnum::GetCurrentRNG}
+	},
+
 				{ GUIElementEnum::display2DInfoShowRNG,
+{ OptionalCheatEnum::GetCurrentRNG}
+	},
+
+				{ GUIElementEnum::display2DInfoShowRNGSeed,
+{ OptionalCheatEnum::GetCurrentRNG}
+	},
+
+				{ GUIElementEnum::display2DInfoShowRNGSteps,
+{ OptionalCheatEnum::GetCurrentRNG}
+	},
+
+				{ GUIElementEnum::display2DInfoShowNonSimRNG,
 { OptionalCheatEnum::GetCurrentRNG}
 	},
 

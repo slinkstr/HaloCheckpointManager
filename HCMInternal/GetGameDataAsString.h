@@ -45,15 +45,6 @@ public:
 				 
 		}
 
-		if (getCurrentRNGOptionalWeak.has_value())
-		{
-			lockOrThrow(getCurrentRNGOptionalWeak.value(), getCurrentRNG);
-			const auto currentRNG = getCurrentRNG->getCurrentRNG();
-
-			ss << "RNG Seed: " << currentRNG << std::endl;
-
-		}
-
 		if (getCurrentBSPOptionalWeak.has_value())
 		{
 			lockOrThrow(getCurrentBSPOptionalWeak.value(), getCurrentBSP);
@@ -78,6 +69,40 @@ public:
 
 		}
 
+		if (getCurrentRNGSeedOptionalWeak.has_value() || getCurrentRNGOptionalWeak.has_value() || getRNGStepsOptionalWeak.has_value() || getCurrentNonSimRNGOptionalWeak.has_value())
+		{
+			ss << "RNG Data: " << std::endl;
+		}
+
+		if (getCurrentRNGSeedOptionalWeak.has_value())
+		{
+			lockOrThrow(getCurrentRNGSeedOptionalWeak.value(), getCurrentRNG);
+			ss << std::format(" Seed: 0x{:08X}", getCurrentRNG->getCurrentRNGSeed()) << std::endl;
+		}
+
+		if (getCurrentRNGOptionalWeak.has_value())
+		{
+			lockOrThrow(getCurrentRNGOptionalWeak.value(), getCurrentRNG);
+			ss << std::format(" Value: 0x{:08X}", getCurrentRNG->getCurrentRNG()) << std::endl;
+		}
+
+		if (getRNGStepsOptionalWeak.has_value())
+		{
+			lockOrThrow(getRNGStepsOptionalWeak.value(), getCurrentRNG);
+			const uint32_t rngSteps = getCurrentRNG->getRNGStepsSinceSeed();
+			const bool previousTickKnown = lastRNGStepsTick.has_value() && lastRNGStepsTick.value() + 1 == gameTick;
+			const std::string stepsLastTick = previousTickKnown ? std::format("+{}", rngSteps - lastRNGSteps) : "+?";
+			ss << std::format(" Steps: {} ({})", rngSteps, stepsLastTick) << std::endl;
+			lastRNGSteps     = rngSteps;
+			lastRNGStepsTick = gameTick;
+		}
+
+		if (getCurrentNonSimRNGOptionalWeak.has_value())
+		{
+			lockOrThrow(getCurrentNonSimRNGOptionalWeak.value(), getCurrentRNG);
+			ss << std::format(" Non-sim Value: 0x{:08X}", getCurrentRNG->getCurrentNonSimRNG()) << std::endl;
+		}
+
 
 
 
@@ -96,6 +121,11 @@ public:
 	std::optional<std::weak_ptr<GetAggroData>> getAggroDataOptionalWeak;
 	std::optional<std::weak_ptr<GetNextObjectDatum>> getNextObjectDatumOptionalWeak;
 	std::optional<std::weak_ptr<GetCurrentRNG>> getCurrentRNGOptionalWeak = std::nullopt;
+	std::optional<std::weak_ptr<GetCurrentRNG>> getCurrentRNGSeedOptionalWeak = std::nullopt;
+	std::optional<std::weak_ptr<GetCurrentRNG>> getCurrentNonSimRNGOptionalWeak = std::nullopt;
+	std::optional<std::weak_ptr<GetCurrentRNG>> getRNGStepsOptionalWeak = std::nullopt;
+	uint32_t lastRNGSteps = 0;
+	std::optional<int> lastRNGStepsTick = std::nullopt;
 	std::optional<std::weak_ptr<GetCurrentBSP>> getCurrentBSPOptionalWeak = std::nullopt;
 	std::optional<std::weak_ptr<GetCurrentBSPSet>> getCurrentBSPSetOptionalWeak = std::nullopt;
 	bool showGameTick = false;

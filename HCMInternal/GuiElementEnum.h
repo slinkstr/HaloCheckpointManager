@@ -141,10 +141,14 @@
 	((display2DInfoSettingsInfoSubheading, (ALL_SUPPORTED_GAMES)))\
 			((display2DInfoShowGameTick, (ALL_SUPPORTED_GAMES)))\
 			((display2DInfoShowAggro, (Halo1)))\
-			((display2DInfoShowRNG, (Halo1)))\
 			((display2DInfoShowBSP, (Halo1, Halo2)))\
 			((display2DInfoShowBSPSet, (THIRD_GEN)))\
 			((display2DInfoShowNextObjectDatum, (Halo2)))\
+			((display2DInfoTrackRNG, (ALL_SUPPORTED_GAMES)))\
+				((display2DInfoShowRNGSeed, (ALL_SUPPORTED_GAMES)))\
+				((display2DInfoShowRNG, (ALL_SUPPORTED_GAMES)))\
+				((display2DInfoShowRNGSteps, (ALL_SUPPORTED_GAMES)))\
+				((display2DInfoShowNonSimRNG, (ALL_SUPPORTED_GAMES)))\
 			((display2DInfoTrackPlayer, (ALL_SUPPORTED_GAMES)))\
 				((display2DInfoShowPlayerViewAngle, (ALL_SUPPORTED_GAMES)))\
 				((display2DInfoShowPlayerViewAngleID, (ALL_SUPPORTED_GAMES)))\

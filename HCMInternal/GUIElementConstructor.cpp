@@ -825,10 +825,10 @@ private:
 							{
 							createNestedElement(GUIElementEnum::display2DInfoShowGameTick),
 							createNestedElement(GUIElementEnum::display2DInfoShowAggro),
-							createNestedElement(GUIElementEnum::display2DInfoShowRNG),
 							createNestedElement(GUIElementEnum::display2DInfoShowBSP),
 							createNestedElement(GUIElementEnum::display2DInfoShowBSPSet),
 							createNestedElement(GUIElementEnum::display2DInfoShowNextObjectDatum),
+							createNestedElement(GUIElementEnum::display2DInfoTrackRNG),
 							createNestedElement(GUIElementEnum::display2DInfoTrackPlayer),
 							createNestedElement(GUIElementEnum::display2DInfoTrackCustomObject),
 							}));
@@ -843,11 +843,6 @@ private:
 					case GUIElementEnum::display2DInfoShowAggro:
 						return std::optional<std::shared_ptr<IGUIElement>>(std::make_shared<GUISimpleToggle<false>>
 							(game, ToolTipCollection(""), std::nullopt, "Show Aggro info", settings->display2DInfoShowAggro));
-
-					case GUIElementEnum::display2DInfoShowRNG:
-						return std::optional<std::shared_ptr<IGUIElement>>(std::make_shared<GUISimpleToggle<false>>
-							(game, ToolTipCollection(""), std::nullopt, "Show RNG seed", settings->display2DInfoShowRNG));
-
 
 					case GUIElementEnum::display2DInfoShowBSP:
 						return std::optional<std::shared_ptr<IGUIElement>>(std::make_shared<GUISimpleToggle<false>>
@@ -865,6 +860,32 @@ private:
 					case GUIElementEnum::display2DInfoShowNextObjectDatum:
 						return std::optional<std::shared_ptr<IGUIElement>>(std::make_shared<GUISimpleToggle<false>>
 							(game, ToolTipCollection("Shows the datum (salt + index) of the next object to spawn. Useful for Halo 2's Arbitary-unit-possession trick."), std::nullopt, "Show Next Object Datum", settings->display2DInfoShowNextObjectDatum));
+
+					case GUIElementEnum::display2DInfoTrackRNG:
+						return std::optional<std::shared_ptr<IGUIElement>>(std::make_shared<GUIToggleWithChildren<GUIToggleWithChildrenParameters::ShowWhenTrue, false>>
+							(game, ToolTipCollection(""), std::nullopt, "Track RNG", settings->display2DInfoTrackRNG, headerChildElements
+								{
+									createNestedElement(GUIElementEnum::display2DInfoShowRNGSeed),
+									createNestedElement(GUIElementEnum::display2DInfoShowRNG),
+									createNestedElement(GUIElementEnum::display2DInfoShowRNGSteps),
+									createNestedElement(GUIElementEnum::display2DInfoShowNonSimRNG),
+								}));
+
+						case GUIElementEnum::display2DInfoShowRNGSeed:
+							return std::optional<std::shared_ptr<IGUIElement>>(std::make_shared<GUISimpleToggle<false>>
+								(game, ToolTipCollection("The value the gameplay RNG was set to when the level started"), std::nullopt, "Show RNG seed", settings->display2DInfoShowRNGSeed));
+
+						case GUIElementEnum::display2DInfoShowRNG:
+							return std::optional<std::shared_ptr<IGUIElement>>(std::make_shared<GUISimpleToggle<false>>
+								(game, ToolTipCollection("The gameplay RNG state. Advances every time gameplay draws a random number; checkpoints save and restore it"), std::nullopt, "Show RNG value", settings->display2DInfoShowRNG));
+
+						case GUIElementEnum::display2DInfoShowRNGSteps:
+							return std::optional<std::shared_ptr<IGUIElement>>(std::make_shared<GUISimpleToggle<false>>
+								(game, ToolTipCollection("How many random numbers gameplay has drawn since the level started, and how many were drawn in the last tick"), std::nullopt, "Show RNG steps", settings->display2DInfoShowRNGSteps));
+
+						case GUIElementEnum::display2DInfoShowNonSimRNG:
+							return std::optional<std::shared_ptr<IGUIElement>>(std::make_shared<GUISimpleToggle<false>>
+								(game, ToolTipCollection("The RNG the engine reserves for everything outside the simulation (sound, visual effects, UI, networking). Seeded from the clock when the game starts and never reset per level"), std::nullopt, "Show non-sim RNG value", settings->display2DInfoShowNonSimRNG));
 
 					case GUIElementEnum::display2DInfoTrackPlayer:
 						return std::optional<std::shared_ptr<IGUIElement>>(std::make_shared<GUIToggleWithChildren<GUIToggleWithChildrenParameters::ShowWhenTrue, false>>

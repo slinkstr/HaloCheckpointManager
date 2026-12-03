@@ -16,6 +16,9 @@ public:
 	~GetCurrentRNG();
 
 	DWORD getCurrentRNG();
+	DWORD getCurrentRNGSeed();
+	DWORD getCurrentNonSimRNG();
+	uint32_t getRNGStepsSinceSeed();
 
 	virtual std::string_view getName() override { return nameof(GetCurrentRNG); }
 };
