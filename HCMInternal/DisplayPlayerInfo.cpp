@@ -34,6 +34,7 @@
 
 
 #include "RenderTextHelper.h"
+#include "ScopedImFontScaler.h"
 
 
 
@@ -56,8 +57,76 @@ private:
 	bool currentlyTrackingPlayer;
 	bool currentlyTrackingCustomObject;
 
-	std::string dataStringA = std::string( 500, '\0');
-	std::string dataStringB = std::string( 500, '\0');
+	std::string dataStringA;
+	std::string dataStringB;
+	uint64_t    dataStringASettingsGeneration = 0;
+	uint64_t    dataStringBSettingsGeneration = 0;
+
+	// Largest text block rendered since the first frame showing text built with the current settings. Sizing
+	// to the high-water mark keeps corner-anchored text from shifting as values gain or lose digits. The reset
+	// waits for text built after a settings change, because until a tick rebuilds it the old text is still on
+	// screen (indefinitely while paused) and must keep its size.
+	std::atomic<uint64_t> settingsGeneration         = 0;
+	uint64_t              measuredSettingsGeneration = 0;
+	size_t                widestLineChars            = 0;
+	size_t                mostLines                  = 0;
+
+	void trackTextBlockSize(const std::string& text, uint64_t textSettingsGeneration)
+	{
+		if (textSettingsGeneration != measuredSettingsGeneration)
+		{
+			measuredSettingsGeneration = textSettingsGeneration;
+			widestLineChars            = 0;
+			mostLines                  = 0;
+		}
+
+		size_t lineCount = 0;
+		size_t lineStart = 0;
+		while (lineStart < text.size())
+		{
+			size_t lineEnd = text.find('\n', lineStart);
+			if (lineEnd == std::string::npos)
+			{
+				lineEnd = text.size();
+			}
+			const size_t lineChars = lineEnd - lineStart;
+			if (lineChars > widestLineChars)
+			{
+				widestLineChars = lineChars;
+			}
+			lineCount++;
+			lineStart = lineEnd + 1;
+		}
+		if (lineCount > mostLines)
+		{
+			mostLines = lineCount;
+		}
+	}
+
+	SimpleMath::Vector2 getTextBlockPosition(SimpleMath::Vector2 screenSize, SettingsEnums::ScreenAnchorEnum anchorCorner, SimpleMath::Vector2 margin)
+	{
+		ScopedImFontScaler setFont{ fontSize };
+		const SimpleMath::Vector2 blockSize = { ImGui::CalcTextSize("0").x * (float)widestLineChars, ImGui::GetFontSize() * (float)mostLines };
+		const SimpleMath::Vector2 farCorner = screenSize - margin - blockSize;
+
+		switch (anchorCorner)
+		{
+		case SettingsEnums::ScreenAnchorEnum::TopLeft:
+			return margin;
+
+		case SettingsEnums::ScreenAnchorEnum::TopRight:
+			return { farCorner.x, margin.y };
+
+		case SettingsEnums::ScreenAnchorEnum::BottomRight:
+			return farCorner;
+
+		case SettingsEnums::ScreenAnchorEnum::BottomLeft:
+			return { margin.x, farCorner.y };
+
+		default:
+			throw HCMRuntimeException(std::format("Invalid enum value for Display2DInfoAnchorEnum: {}", (int)anchorCorner));
+		}
+	}
 
 	// main callbacks
 	ScopedCallback<RenderEvent> mRenderEventCallback;
@@ -90,6 +159,7 @@ private:
 
 		try
 		{
+			const uint64_t builtWithSettingsGeneration = settingsGeneration;
 			getGameDataAsString.updateGameData(!useDataA, currentGameTick);
 
 			if (currentlyTrackingPlayer) getPlayerDataAsString.updatePlayerData(!useDataA);
@@ -99,6 +169,7 @@ private:
 			*dataString = getGameDataAsString.getDataString(!useDataA);
 			if (currentlyTrackingPlayer) dataString->append(getPlayerDataAsString.getDataString(!useDataA));
 			if (currentlyTrackingCustomObject) dataString->append(getEntityDataAsString.getDataString(!useDataA));
+			(!useDataA ? dataStringASettingsGeneration : dataStringBSettingsGeneration) = builtWithSettingsGeneration;
 
 			useDataA = !useDataA;
 		}
@@ -135,44 +206,15 @@ private:
 		LOG_ONCE(PLOG_DEBUG << "Rendering displayPlayerInfo data");
 		try
 		{
-			// select which data string to render
-
-			// just as a temporary implentation of the UI measure until implementation complete
-			//ImGui::SetNextWindowSize({100, 100});
-
 			lockOrThrow(settingsWeak, settings);
 
-			// calculate screen position of display info window
-			const SimpleMath::Vector2& cornerOffset = settings->display2DInfoScreenOffset->GetValue();
-			SimpleMath::Vector2 displayInfoScreenPosition;
-			switch (settings->display2DInfoAnchorCorner->GetValue())
-			{
-			case SettingsEnums::ScreenAnchorEnum::TopLeft:
-				displayInfoScreenPosition = cornerOffset ;
-				break;
+			const bool   renderDataA    = useDataA;
+			std::string* stringToRender = renderDataA ? &dataStringA : &dataStringB;
+			trackTextBlockSize(*stringToRender, renderDataA ? dataStringASettingsGeneration : dataStringBSettingsGeneration);
 
-			case SettingsEnums::ScreenAnchorEnum::TopRight:
-				displayInfoScreenPosition = {screenSize.x - cornerOffset.x, cornerOffset.y};
-				break;
-
-			case SettingsEnums::ScreenAnchorEnum::BottomRight:
-				displayInfoScreenPosition = { screenSize.x - cornerOffset.x, screenSize.y - cornerOffset.y };
-				break;
-
-			case SettingsEnums::ScreenAnchorEnum::BottomLeft:
-				displayInfoScreenPosition = { cornerOffset.x, screenSize.y - cornerOffset.y };
-				break;
-
-			default:
-					throw HCMRuntimeException(std::format("Invalid enum value for Display2DInfoAnchorEnum: ", settings->display2DInfoAnchorCorner->GetValue()));
-			}
-
-			//auto windowFlags = ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoInputs | ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_AlwaysAutoResize;
+			const auto displayInfoScreenPosition = getTextBlockPosition(screenSize, settings->display2DInfoAnchorCorner->GetValue(), settings->display2DInfoScreenMargin->GetValue());
 
 			auto fontColour = ImGui::ColorConvertFloat4ToU32(settings->display2DInfoFontColour->GetValue());
-
-
-			std::string* stringToRender = useDataA ? &dataStringA : &dataStringB;
 
 			if (settings->display2DInfoOutline->GetValue())
 			{
@@ -320,6 +362,7 @@ private:
 
 			getEntityDataAsString.ss << std::setprecision(settings->display2DInfoFloatPrecision->GetValue());
 
+			settingsGeneration++;
 		}
 		catch (HCMRuntimeException ex)
 		{

@@ -1009,7 +1009,7 @@ private:
 						(game, ToolTipCollection("Cosmetic/visual settings for how the info should be displayed"), "Visual Settings", headerChildElements
 							{
 							createNestedElement(GUIElementEnum::display2DInfoAnchorCorner),
-							createNestedElement(GUIElementEnum::display2DInfoScreenOffset),
+							createNestedElement(GUIElementEnum::display2DInfoScreenMargin),
 							createNestedElement(GUIElementEnum::display2DInfoFontSize),
 							createNestedElement(GUIElementEnum::display2DInfoFontColour),
 							createNestedElement(GUIElementEnum::display2DInfoFloatPrecision),
@@ -1020,9 +1020,9 @@ private:
 						return std::optional<std::shared_ptr<IGUIElement>>(std::make_shared<GUIComboEnum<SettingsEnums::ScreenAnchorEnum, 100.f>>
 							(game, ToolTipCollection(""), "Corner to Anchor to", settings->display2DInfoAnchorCorner));
 
-					case GUIElementEnum::display2DInfoScreenOffset:
-						return std::optional<std::shared_ptr<IGUIElement>>(std::make_shared < GUIVec2 < false, false, 0, SliderParam<SimpleMath::Vector2>({0.f, 0.f}, {1600.f, 1000.f}, ImGuiSliderFlags_None) >>
-							(game, ToolTipCollection(""), "Pixel Offset from Corner", settings->display2DInfoScreenOffset, "Horizontal", "Vertical"));
+					case GUIElementEnum::display2DInfoScreenMargin:
+						return std::optional<std::shared_ptr<IGUIElement>>(std::make_shared < GUIVec2 < false, false, 0, SliderParam<SimpleMath::Vector2>({0.f, 0.f}, {500.f, 500.f}, ImGuiSliderFlags_None) >>
+							(game, ToolTipCollection("Gap in pixels between the info text and the anchored screen corner"), "Margin from Corner", settings->display2DInfoScreenMargin, "Horizontal", "Vertical"));
 
 
 					case GUIElementEnum::display2DInfoFontSize:
