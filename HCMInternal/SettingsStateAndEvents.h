@@ -1458,7 +1458,16 @@ public:
 
 
 
-	std::shared_ptr<BinarySetting<SettingsEnums::TriggerRenderStyle>> triggerOverlayRenderStyle = std::make_shared<BinarySetting<SettingsEnums::TriggerRenderStyle>>
+	std::shared_ptr<BinarySetting<SettingsEnums::GoldenMoaMode>> goldenMoaMode = std::make_shared<BinarySetting<SettingsEnums::GoldenMoaMode>>
+		(
+			SettingsEnums::GoldenMoaMode::Default,
+			[](SettingsEnums::GoldenMoaMode in) { return true; },
+			nameof(goldenMoaMode)
+		);
+
+
+
+	std::shared_ptr<BinarySetting<SettingsEnums::TriggerRenderStyle>> triggerOverlayRenderStyle =std::make_shared<BinarySetting<SettingsEnums::TriggerRenderStyle>>
 		(
 			SettingsEnums::TriggerRenderStyle::SolidAndWireframe,
 			[](SettingsEnums::TriggerRenderStyle in) { return true; },
@@ -2038,6 +2047,7 @@ public:
 		triggerOverlayFilterString,
 		triggerOverlayRenderStyle,
 		triggerOverlayInteriorStyle,
+		goldenMoaMode,
 			triggerOverlayLabelStyle,
 			triggerOverlayLabelScale,
 		triggerOverlayNormalColor,
