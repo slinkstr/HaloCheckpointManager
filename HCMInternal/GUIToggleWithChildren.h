@@ -48,7 +48,7 @@ public:
 			return;
 		}
 
-		ImGui::BeginChild(std::format("##children{}", mToggleText).c_str(), { 450, currentHeight - GUISpacing});
+		ImGui::BeginChild(std::format("##children{}", mToggleText).c_str(), { 450, currentHeight - GUISpacing}, ImGuiChildFlags_None, GUIChildWindowFlags);
 
 		if constexpr (shouldRenderHotkey)
 		{

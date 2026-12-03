@@ -274,6 +274,9 @@
     <ClInclude Include="IGUIElement.h">
       <Filter>Services\GUI\GUIElements</Filter>
     </ClInclude>
+    <ClInclude Include="GUIChildWindowFlags.h">
+      <Filter>Services\GUI\GUIElements</Filter>
+    </ClInclude>
     <ClInclude Include="GUIInvulnerability.h">
       <Filter>Services\GUI\GUIElements</Filter>
     </ClInclude>
