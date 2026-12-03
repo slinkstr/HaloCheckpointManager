@@ -1278,6 +1278,13 @@ public:
 			nameof(OBSBypassToggle)
 		);
 
+	std::shared_ptr<BinarySetting<bool>> skipLobbyCountdownToggle = std::make_shared<BinarySetting<bool>>
+		(
+			false,
+			[](bool in) { return true; },
+			nameof(skipLobbyCountdownToggle)
+		);
+
 	std::shared_ptr<BinarySetting<SimpleMath::Vector2>> setPlayerHealthVec2 = std::make_shared<BinarySetting<SimpleMath::Vector2>>
 		(
 			SimpleMath::Vector2(1.f, 1.f), // full health, full shields
@@ -1993,6 +2000,7 @@ public:
 	// settings that ought to be serialised/deserialised between HCM runs
 	std::vector<std::shared_ptr<SerialisableSetting>> allSerialisableOptions
 	{
+		skipLobbyCountdownToggle,
 		changeOOBBackgroundColor,
 		soundClassGainDialog,
 			soundClassGainAmbience,

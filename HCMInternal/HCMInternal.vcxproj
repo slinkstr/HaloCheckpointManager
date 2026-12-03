@@ -396,6 +396,7 @@
     <ClInclude Include="IUpdateCameraTransform.h" />
     <ClInclude Include="Lapua.h" />
     <ClInclude Include="OBSBypassCheck.h" />
+    <ClInclude Include="SkipLobbyCountdown.h" />
     <ClInclude Include="Renderer2D.h" />
     <ClInclude Include="OBSBypassManager.h" />
     <ClInclude Include="SetPlayerHealth.h" />

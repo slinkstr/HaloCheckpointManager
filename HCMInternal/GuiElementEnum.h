@@ -37,6 +37,7 @@
 	((OBSBypassToggleGUI, (ALL_GAMES_AND_MAINMENU)))\
 	((HideWatermarkGUI, (ALL_GAMES_AND_MAINMENU)))\
 	((HideWatermarkIncludeMessagesGUI, (ALL_GAMES_AND_MAINMENU)))\
+	((skipLobbyCountdownToggleGUI, (ALL_GAMES_AND_MAINMENU)))\
 ((saveManagementHeadingGUI, (ALL_SUPPORTED_GAMES)))\
 	((forceCheckpointGUI, (ALL_SUPPORTED_GAMES)))\
 	((forceRevertGUI, (ALL_SUPPORTED_GAMES)))\
