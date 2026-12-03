@@ -13,4 +13,5 @@ namespace SettingsEnums
 	template std::ostream& operator<< (std::ostream& out, const ScreenAnchorEnum& enumValue);
 	template std::ostream& operator<< (std::ostream& out, const SoftCeilingRenderTypes& enumValue);
 	template std::ostream& operator<< (std::ostream& out, const SoftCeilingRenderDirection& enumValue);
+	template std::ostream& operator<< (std::ostream& out, const GoldenMoaMode& enumValue);
 }

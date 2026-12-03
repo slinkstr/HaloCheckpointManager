@@ -33,6 +33,8 @@ namespace SettingsEnums
 
 	enum class SoftCeilingRenderDirection { Front, Back, Both };
 
+	enum class GoldenMoaMode { Default, None, All };
+
 	enum class ScreenAnchorEnum
 	{
 		TopLeft,
