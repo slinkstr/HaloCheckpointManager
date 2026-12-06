@@ -8,6 +8,7 @@
 #include "GetPlayerViewAngle.h"
 #include "GetBipedsVehicleDatum.h"
 #include "SubpixelID.h"
+#include "FormatOrWaiting.h"
 
 
 
@@ -25,136 +26,153 @@ public:
 		ss << "Player Data: " << std::endl;
 
 		lockOrThrow(getObjectAddressWeak, getObjectAddress);
+		lockOrThrow(getPlayerDatumWeak, getPlayerDatum);
 
 		LOG_ONCE(PLOG_VERBOSE << "GetPlayerDataAsString::buildDataString");
 
-		lockOrThrow(getPlayerDatumWeak, getPlayerDatum)
-		Datum playerDatum = getPlayerDatum->getPlayerDatum();
-
-		if (getObjectAddress->isValidDatum(playerDatum))
+		Datum playerDatum;
+		uintptr_t playerAddress = 0;
+		CommonObjectType playerObjectType = CommonObjectType::Biped;
+		bool playerReady = false;
+		try
 		{
-			CommonObjectType playerObjectType;
-			auto playerAddress = getObjectAddress->getObjectAddress(playerDatum, &playerObjectType);
-
-			if (getPlayerViewAngleOptionalWeak.has_value())
+			playerDatum = getPlayerDatum->getPlayerDatum();
+			if (getObjectAddress->isValidDatum(playerDatum))
 			{
+				playerAddress = getObjectAddress->getObjectAddress(playerDatum, &playerObjectType);
+				playerReady = true;
+			}
+		}
+		catch (const HCMRuntimeException&)
+		{
+			playerReady = false;
+		}
+
+		const bool typeIsBipedOrUnknown = !playerReady || playerObjectType == CommonObjectType::Biped;
+		const bool typeIsBipedVehicleOrUnknown = typeIsBipedOrUnknown || playerObjectType == CommonObjectType::Vehicle;
+
+		if (getPlayerViewAngleOptionalWeak.has_value())
+		{
+			ss << " LookAngle: " << formatOrWaiting(ss, playerReady, [&](std::ostream& o) {
 				lockOrThrow(getPlayerViewAngleOptionalWeak.value(), getPlayerViewAngle);
-				const auto currentViewAngle = getPlayerViewAngle->getPlayerViewAngle();
-				ss << " LookAngle: " << currentViewAngle << std::endl;
-			}
+				o << getPlayerViewAngle->getPlayerViewAngle();
+			}) << std::endl;
+		}
 
-			if (getPlayerViewAngleIDOptionalWeak.has_value())
-			{
+		if (getPlayerViewAngleIDOptionalWeak.has_value())
+		{
+			ss << " Subpixel ID: " << formatOrWaiting(ss, playerReady, [&](std::ostream& o) {
 				lockOrThrow(getPlayerViewAngleIDOptionalWeak.value(), getPlayerViewAngle);
-				const auto currentViewAngle = getPlayerViewAngle->getPlayerViewAngle();
+				o << SubpixelID::fromFloat(getPlayerViewAngle->getPlayerViewAngle().x);
+			}) << std::endl;
+		}
 
-				ss << " Subpixel ID: " << SubpixelID::fromFloat(currentViewAngle.x) << std::endl;
-
-			}
-
-			if (getObjectPhysicsOptionalWeakPos.has_value())
-			{
+		if (getObjectPhysicsOptionalWeakPos.has_value())
+		{
+			ss << " Pos: " << formatOrWaiting(ss, playerReady, [&](std::ostream& o) {
 				lockOrThrow(getObjectPhysicsOptionalWeakPos.value(), getObjectPhysics);
-				const auto* currentPosition = getObjectPhysics->getObjectPosition(playerDatum);
-				ss << " Pos: " << *currentPosition << std::endl;
+				o << *getObjectPhysics->getObjectPosition(playerDatum);
+			}) << std::endl;
+		}
+
+		if (typeIsBipedVehicleOrUnknown && getObjectPhysicsOptionalWeakVel.has_value())
+		{
+			ss << " Velocity: " << std::endl;
+			if (velocityAbsolute)
+			{
+				ss << "  Abs: " << formatOrWaiting(ss, playerReady, [&](std::ostream& o) {
+					lockOrThrow(getObjectPhysicsOptionalWeakVel.value(), getObjectPhysics);
+					o << *getObjectPhysics->getObjectVelocity(playerDatum);
+				}) << std::endl;
 			}
 
-			if (playerObjectType == CommonObjectType::Biped || playerObjectType == CommonObjectType::Vehicle)
+			if (velocityXY)
 			{
-
-				if (getObjectPhysicsOptionalWeakVel.has_value())
-				{
+				ss << "  XY:  " << formatOrWaiting(ss, playerReady, [&](std::ostream& o) {
 					lockOrThrow(getObjectPhysicsOptionalWeakVel.value(), getObjectPhysics);
 					const auto* currentVelocity = getObjectPhysics->getObjectVelocity(playerDatum);
-
-					ss << " Velocity: " << std::endl;
-					if (velocityAbsolute)
-					{
-						ss << "  Abs: " << *currentVelocity << std::endl;
-					}
-
-					if (velocityXY)
-					{
-						float XYMagnitude = std::sqrtf(std::pow(currentVelocity->x, 2) + std::pow(currentVelocity->y, 2));
-						ss << "  XY:  " << XYMagnitude << std::endl;
-					}
-
-					if (velocityXYZ)
-					{
-						float XYZMagnitude = std::sqrtf(std::pow(currentVelocity->x, 2) + std::pow(currentVelocity->y, 2) + std::pow(currentVelocity->z, 2));
-						ss << "  XYZ: " << XYZMagnitude << std::endl;
-					}
-
-
-				}
-
-
-				if (getObjectHealthOptionalWeak.has_value())
-				{
-					ss << std::noshowpos;
-
-					lockOrThrow(getObjectHealthOptionalWeak.value(), getObjectHealth);
-					auto health = getObjectHealth->getObjectHealth(playerAddress, playerObjectType);
-					ss << " Health: " << health.value << std::endl;
-
-
-					if constexpr (gameT == GameState::Value::HaloReach || gameT == GameState::Value::Halo4)
-					{
-						if (playerObjectType == CommonObjectType::Biped && showHealthShieldCooldown)
-						{
-							auto healthCooldown = getObjectHealth->getObjectHealthCooldown(playerAddress, playerObjectType);
-
-							constexpr float gameTickRate = gameT == GameState::Value::Halo1 ? 30.f : 60.f;
-
-							float healthCooldownInSeconds = healthCooldown == 0 ? 0.f : ((float)healthCooldown / gameTickRate);
-							ss << "  Cooldown: " << healthCooldownInSeconds << "s" << std::endl;
-						}
-					}
-
-
-					if (playerObjectType == CommonObjectType::Biped)
-					{
-						auto shields = getObjectHealth->getObjectShields(playerAddress, playerObjectType);
-						ss << " Shield: " << shields.value << std::endl;
-					}
-
-					if (playerObjectType == CommonObjectType::Biped && showHealthShieldCooldown)
-					{
-						auto shieldCooldown = getObjectHealth->getObjectShieldCooldown(playerAddress, playerObjectType);
-
-						constexpr float gameTickRate = gameT == GameState::Value::Halo1 ? 30.f : 60.f;
-
-						float shieldCooldownInSeconds = shieldCooldown == 0 ? 0.f : ((float)shieldCooldown / gameTickRate);
-						ss << "  Cooldown: " << shieldCooldownInSeconds << "s" << std::endl;
-					}
-
-
-					if (getBipedsVehicleDatumOptionalWeak.has_value() && playerObjectType == CommonObjectType::Biped)
-					{
-						lockOrThrow(getBipedsVehicleDatumOptionalWeak.value(), getBipedsVehicleDatum);
-
-						auto vehicleDatum = getBipedsVehicleDatum->getBipedsVehicleDatum(playerAddress);
-
-						if (!vehicleDatum.isNull() && getObjectAddress->isValidDatum(vehicleDatum))
-						{
-							auto vehiHealth = getObjectHealth->getObjectHealth(vehicleDatum);
-							ss << " Vehi Health: " << vehiHealth.value << std::endl;
-						}
-
-					}
-
-					ss << std::showpos;
-
-				}
-
-
+					o << std::sqrtf(std::pow(currentVelocity->x, 2) + std::pow(currentVelocity->y, 2));
+				}) << std::endl;
 			}
 
-
+			if (velocityXYZ)
+			{
+				ss << "  XYZ: " << formatOrWaiting(ss, playerReady, [&](std::ostream& o) {
+					lockOrThrow(getObjectPhysicsOptionalWeakVel.value(), getObjectPhysics);
+					const auto* currentVelocity = getObjectPhysics->getObjectVelocity(playerDatum);
+					o << std::sqrtf(std::pow(currentVelocity->x, 2) + std::pow(currentVelocity->y, 2) + std::pow(currentVelocity->z, 2));
+				}) << std::endl;
+			}
 		}
-		else
+
+		if (typeIsBipedVehicleOrUnknown && getObjectHealthOptionalWeak.has_value())
 		{
-			ss << " Invalid Datum!" << std::endl;
+			ss << std::noshowpos;
+
+			ss << " Health: " << formatOrWaiting(ss, playerReady, [&](std::ostream& o) {
+				lockOrThrow(getObjectHealthOptionalWeak.value(), getObjectHealth);
+				o << getObjectHealth->getObjectHealth(playerAddress, playerObjectType).value;
+			}) << std::endl;
+
+			constexpr float gameTickRate = gameT == GameState::Value::Halo1 ? 30.f : 60.f;
+
+			if constexpr (gameT == GameState::Value::HaloReach || gameT == GameState::Value::Halo4)
+			{
+				if (typeIsBipedOrUnknown && showHealthShieldCooldown)
+				{
+					ss << "  Cooldown: " << formatOrWaiting(ss, playerReady, [&](std::ostream& o) {
+						lockOrThrow(getObjectHealthOptionalWeak.value(), getObjectHealth);
+						const auto healthCooldown = getObjectHealth->getObjectHealthCooldown(playerAddress, playerObjectType);
+						o << (healthCooldown == 0 ? 0.f : ((float)healthCooldown / gameTickRate)) << "s";
+					}) << std::endl;
+				}
+			}
+
+			if (typeIsBipedOrUnknown)
+			{
+				ss << " Shield: " << formatOrWaiting(ss, playerReady, [&](std::ostream& o) {
+					lockOrThrow(getObjectHealthOptionalWeak.value(), getObjectHealth);
+					o << getObjectHealth->getObjectShields(playerAddress, playerObjectType).value;
+				}) << std::endl;
+			}
+
+			if (typeIsBipedOrUnknown && showHealthShieldCooldown)
+			{
+				ss << "  Cooldown: " << formatOrWaiting(ss, playerReady, [&](std::ostream& o) {
+					lockOrThrow(getObjectHealthOptionalWeak.value(), getObjectHealth);
+					const auto shieldCooldown = getObjectHealth->getObjectShieldCooldown(playerAddress, playerObjectType);
+					o << (shieldCooldown == 0 ? 0.f : ((float)shieldCooldown / gameTickRate)) << "s";
+				}) << std::endl;
+			}
+
+			if (getBipedsVehicleDatumOptionalWeak.has_value() && typeIsBipedOrUnknown)
+			{
+				bool vehicleIsPresent = !playerReady;
+				Datum vehicleDatum;
+				if (playerReady)
+				{
+					try
+					{
+						lockOrThrow(getBipedsVehicleDatumOptionalWeak.value(), getBipedsVehicleDatum);
+						vehicleDatum = getBipedsVehicleDatum->getBipedsVehicleDatum(playerAddress);
+						vehicleIsPresent = !vehicleDatum.isNull() && getObjectAddress->isValidDatum(vehicleDatum);
+					}
+					catch (const HCMRuntimeException&)
+					{
+						vehicleIsPresent = true;
+					}
+				}
+
+				if (vehicleIsPresent)
+				{
+					ss << " Vehi Health: " << formatOrWaiting(ss, playerReady && !vehicleDatum.isNull(), [&](std::ostream& o) {
+						lockOrThrow(getObjectHealthOptionalWeak.value(), getObjectHealth);
+						o << getObjectHealth->getObjectHealth(vehicleDatum).value;
+					}) << std::endl;
+				}
+			}
+
+			ss << std::showpos;
 		}
 
 		return ss.str();
