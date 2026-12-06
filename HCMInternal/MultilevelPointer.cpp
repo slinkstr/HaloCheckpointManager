@@ -214,7 +214,7 @@ namespace
 				auto tlsArrayAddress = (uintptr_t)basicInformation.tebBaseAddress + tebThreadLocalStoragePointerOffset;
 				if (!IsBadReadPtr((void*)tlsArrayAddress, sizeof(uintptr_t)) && *(uintptr_t*)tlsArrayAddress)
 				{
-					result.push_back(*(uintptr_t*)tlsArrayAddress);
+					result.push_back(*(uintptr_t*)tlsArrayAddress); /**/PLOG_INFO << "DEBUG-TLS scan tid " << threadEntry.th32ThreadID << " tlsArray " << std::hex << *(uintptr_t*)tlsArrayAddress << std::dec;
 				}
 			}
 			CloseHandle(thread);
@@ -246,7 +246,7 @@ uintptr_t MultilevelPointerSpecialisation::ModuleTlsOffset::findThreadTlsArrayTh
 	{
 		if (resolveOnThread(threadTlsArray, tlsIndex, &unused))
 		{
-			return threadTlsArray;
+			/**/PLOG_INFO << "DEBUG-TLS picked tlsArray " << std::hex << threadTlsArray << " resolves to " << unused << std::dec; return threadTlsArray;
 		}
 	}
 	return 0;
@@ -269,11 +269,11 @@ bool MultilevelPointerSpecialisation::ModuleTlsOffset::resolve(uintptr_t* resolv
 	}
 
 	std::scoped_lock lock(mCacheMutex);
-	if (mCachedThreadTlsArray && resolveOnThread(mCachedThreadTlsArray, tlsIndex.value(), resolvedOut))
+	if (mCachedThreadTlsArray && resolveOnThread(mCachedThreadTlsArray, tlsIndex.value(), resolvedOut) && /**/[&] { if (!IsBadReadPtr((void*)*resolvedOut, 4) && *(uint32_t*)*resolvedOut == 0) { PLOG_INFO << "DEBUG-TLS cached zero at " << std::hex << *resolvedOut << " cachedArray " << mCachedThreadTlsArray << std::dec; } return true; }())
 	{
 		return true;
 	}
-	mCachedThreadTlsArray = 0;
+	/**/PLOG_INFO << "DEBUG-TLS cache dropped, was " << std::hex << mCachedThreadTlsArray << std::dec; mCachedThreadTlsArray = 0;
 
 	// Enumerating threads costs milliseconds and this runs per frame, so a failed lookup (eg main menu, loading) is retried at a limited rate.
 	auto now = std::chrono::steady_clock::now();
