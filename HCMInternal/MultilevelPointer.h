@@ -195,6 +195,25 @@ namespace MultilevelPointerSpecialisation // So we don't pollute global namespac
 		const bitOffsetT getBitOffset() { return mBitOffset; }
 	};
 
+	// Chain starts at the module's implicit TLS block on a game thread instead of at the module base.
+	// The game only populates its TLS slots on its own threads, so HCM's threads cannot resolve the chain themselves.
+	class ModuleTlsOffset : public MultilevelPointer {
+	private:
+		const std::wstring mModuleName;
+		const std::vector<int64_t> mOffsets;
+		mutable std::mutex mCacheMutex;
+		mutable uintptr_t mCachedThreadTlsArray = 0;
+		mutable std::chrono::steady_clock::time_point mLastThreadScan{};
+
+		bool resolveOnThread(uintptr_t threadTlsArray, uint32_t tlsIndex, uintptr_t* resolvedOut) const;
+		uintptr_t findThreadTlsArrayThatResolves(uint32_t tlsIndex) const;
+	public:
+		explicit ModuleTlsOffset(const std::wstring_view& moduleName, const std::vector<int64_t> offsets, bitOffsetT bitOffset = 0) : mModuleName(moduleName), mOffsets(offsets), MultilevelPointer(bitOffset) {}
+		bool MultilevelPointer::resolve(uintptr_t* resolvedOut) const override;
+		std::wstring_view getModuleName() { return mModuleName; }
+		const bitOffsetT getBitOffset() { return mBitOffset; }
+	};
+
 	class Resolved : public MultilevelPointer {
 	private:
 		const void* mBaseAddress;
