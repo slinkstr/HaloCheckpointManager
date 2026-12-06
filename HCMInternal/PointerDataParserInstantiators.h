@@ -69,11 +69,12 @@ namespace PointerDataParser
                 return MLPConstructionArgs(MultilevelPointerType::ExeOffset, offsets, "", bitOffset);
 
             }
-            else if (entryType == "MultilevelPointer::ModuleOffset")
+            else if (entryType == "MultilevelPointer::ModuleOffset" || entryType == "MultilevelPointer::ModuleTlsOffset")
             {
                 PLOG_DEBUG << "moduleOffset";
                 std::string moduleString = versionEntry.child("Module").text().get();
                 auto offsets = getOffsetsFromXML(versionEntry);
+                auto moduleType = entryType == "MultilevelPointer::ModuleTlsOffset" ? MultilevelPointerType::ModuleTlsOffset : MultilevelPointerType::ModuleOffset;
 
                 // safety check that module == game
                 auto entryGame = getEntryGame(versionEntry);
@@ -85,7 +86,7 @@ namespace PointerDataParser
                 }
 
 
-                return MLPConstructionArgs(MultilevelPointerType::ModuleOffset, offsets, moduleString, bitOffset);
+                return MLPConstructionArgs(moduleType, offsets, moduleString, bitOffset);
 
             }
             else if (entryType == "MultilevelPointer::BaseOffset")
@@ -241,6 +242,10 @@ namespace PointerDataParser
 
             case MultilevelPointerType::ModuleOffset:
                 return std::make_shared<MultilevelPointerSpecialisation::ModuleOffset>(str_to_wstr(std::get<std::string>(constructionArgs)), std::get<std::vector<int64_t>>(constructionArgs), std::get<bitOffsetT>(constructionArgs));
+                break;
+
+            case MultilevelPointerType::ModuleTlsOffset:
+                return std::make_shared<MultilevelPointerSpecialisation::ModuleTlsOffset>(str_to_wstr(std::get<std::string>(constructionArgs)), std::get<std::vector<int64_t>>(constructionArgs), std::get<bitOffsetT>(constructionArgs));
                 break;
 
             case MultilevelPointerType::BaseOffset:

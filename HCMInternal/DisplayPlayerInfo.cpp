@@ -282,7 +282,11 @@ private:
 	// settings callbacks (all bind to same func)
 	ScopedCallback<ToggleEvent> display2DInfoShowGameTickCallback;
 	ScopedCallback<ToggleEvent> display2DInfoShowAggroCallback;
-	ScopedCallback<ToggleEvent> display2DInfoShowRNGCallback;
+	ScopedCallback<ToggleEvent> display2DInfoTrackRNGCallback;
+	ScopedCallback<ToggleEvent> display2DInfoShowRNGValueCallback;
+	ScopedCallback<ToggleEvent> display2DInfoShowRNGSeedCallback;
+	ScopedCallback<ToggleEvent> display2DInfoShowNonSimRNGValueCallback;
+	ScopedCallback<ToggleEvent> display2DInfoShowRNGStepsCallback;
 	ScopedCallback<ToggleEvent> display2DInfoShowBSPCallback;
 	ScopedCallback<ToggleEvent> display2DInfoShowBSPSetCallback;
 	ScopedCallback<ToggleEvent> display2DInfoShowNextObjectDatumCallback;
@@ -322,7 +326,13 @@ private:
 		{
 			lockOrThrow(settingsWeak, settings);
 			getGameDataAsString.showGameTick = settings->display2DInfoShowGameTick->GetValue();
-			getGameDataAsString.getCurrentRNGOptionalWeak = settings->display2DInfoShowRNG->GetValue() ? this->getCurrentRNGOptionalWeak : std::nullopt;
+
+			const bool trackRNG = settings->display2DInfoTrackRNG->GetValue();
+			getGameDataAsString.getCurrentRNGOptionalWeak       = trackRNG && settings->display2DInfoShowRNGValue->GetValue()       ? this->getCurrentRNGOptionalWeak : std::nullopt;
+			getGameDataAsString.getCurrentRNGSeedOptionalWeak   = trackRNG && settings->display2DInfoShowRNGSeed->GetValue()        ? this->getCurrentRNGOptionalWeak : std::nullopt;
+			getGameDataAsString.getCurrentNonSimRNGOptionalWeak = trackRNG && settings->display2DInfoShowNonSimRNGValue->GetValue() ? this->getCurrentRNGOptionalWeak : std::nullopt;
+			getGameDataAsString.getRNGStepsOptionalWeak         = trackRNG && settings->display2DInfoShowRNGSteps->GetValue()       ? this->getCurrentRNGOptionalWeak : std::nullopt;
+
 			getGameDataAsString.getCurrentBSPOptionalWeak = settings->display2DInfoShowBSP->GetValue() ? this->getCurrentBSPOptionalWeak : std::nullopt;
 			getGameDataAsString.getCurrentBSPSetOptionalWeak = settings->display2DInfoShowBSPSet->GetValue() ? this->getCurrentBSPSetOptionalWeak : std::nullopt;
 			getGameDataAsString.getAggroDataOptionalWeak = settings->display2DInfoShowAggro->GetValue() ? this->getAggroDataOptionalWeak : std::nullopt;
@@ -414,7 +424,11 @@ public:
 		display2DInfoFontSizeCallback(dicon.Resolve<SettingsStateAndEvents>().lock()->display2DInfoFontSize->valueChangedEvent, [this](float& n) { fontSize = n; }),
 		setSettingCallback(display2DInfoShowGameTick, bool),
 		setSettingCallback(display2DInfoShowAggro, bool),
-		setSettingCallback(display2DInfoShowRNG, bool),
+		setSettingCallback(display2DInfoTrackRNG, bool),
+		setSettingCallback(display2DInfoShowRNGValue, bool),
+		setSettingCallback(display2DInfoShowRNGSeed, bool),
+		setSettingCallback(display2DInfoShowNonSimRNGValue, bool),
+		setSettingCallback(display2DInfoShowRNGSteps, bool),
 		setSettingCallback(display2DInfoShowBSP, bool),
 		setSettingCallback(display2DInfoShowBSPSet, bool),
 		setSettingCallback(display2DInfoShowNextObjectDatum, bool),

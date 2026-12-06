@@ -47,6 +47,7 @@ namespace PointerDataParser
 		enum class MultilevelPointerType {
 			ExeOffset,
 			ModuleOffset,
+			ModuleTlsOffset,
 			BaseOffset,
 			Invalid
 		};

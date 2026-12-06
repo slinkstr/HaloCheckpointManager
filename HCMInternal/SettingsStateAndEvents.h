@@ -624,11 +624,39 @@ public:
 			nameof(display2DInfoShowAggro)
 		);
 
-	std::shared_ptr<BinarySetting<bool>> display2DInfoShowRNG = std::make_shared<BinarySetting<bool>>
+	std::shared_ptr<BinarySetting<bool>> display2DInfoTrackRNG = std::make_shared<BinarySetting<bool>>
 		(
 			true,
 			[](bool in) { return true; },
-			nameof(display2DInfoShowRNG)
+			nameof(display2DInfoTrackRNG)
+		);
+
+	std::shared_ptr<BinarySetting<bool>> display2DInfoShowRNGValue = std::make_shared<BinarySetting<bool>>
+		(
+			true,
+			[](bool in) { return true; },
+			nameof(display2DInfoShowRNGValue)
+		);
+
+	std::shared_ptr<BinarySetting<bool>> display2DInfoShowRNGSeed = std::make_shared<BinarySetting<bool>>
+		(
+			true,
+			[](bool in) { return true; },
+			nameof(display2DInfoShowRNGSeed)
+		);
+
+	std::shared_ptr<BinarySetting<bool>> display2DInfoShowNonSimRNGValue = std::make_shared<BinarySetting<bool>>
+		(
+			false,
+			[](bool in) { return true; },
+			nameof(display2DInfoShowNonSimRNGValue)
+		);
+
+	std::shared_ptr<BinarySetting<bool>> display2DInfoShowRNGSteps = std::make_shared<BinarySetting<bool>>
+		(
+			true,
+			[](bool in) { return true; },
+			nameof(display2DInfoShowRNGSteps)
 		);
 
 	std::shared_ptr<BinarySetting<bool>> display2DInfoShowBSP = std::make_shared<BinarySetting<bool>>
@@ -2106,7 +2134,11 @@ public:
 		forceLaunchManual,
 		display2DInfoShowGameTick,
 		display2DInfoShowAggro,
-		display2DInfoShowRNG,
+		display2DInfoTrackRNG,
+		display2DInfoShowRNGValue,
+		display2DInfoShowRNGSeed,
+		display2DInfoShowNonSimRNGValue,
+		display2DInfoShowRNGSteps,
 		display2DInfoShowBSP,
 			display2DInfoShowBSPSet,
 		display2DInfoShowNextObjectDatum,
