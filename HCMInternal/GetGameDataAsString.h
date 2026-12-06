@@ -6,6 +6,7 @@
 #include "GetCurrentRNG.h"
 #include "GetCurrentBSP.h"
 #include "GetCurrentBSPSet.h"
+#include "FormatOrWaiting.h"
 
 template <GameState::Value gameT>
 class GetGameDataAsString
@@ -25,41 +26,49 @@ public:
 
 		if (getAggroDataOptionalWeak.has_value())
 		{
-			lockOrThrow(getAggroDataOptionalWeak.value(), getAggroData);
-			const auto currentAggroData = getAggroData->getAggroData();
-
-
 			constexpr float gameTickRate = gameT == GameState::Value::Halo1 ? 30.f : 60.f;
 
-			float decayTimerInSeconds = currentAggroData.aggroDecayTimer == 0 ? 0.f : ((float)currentAggroData.aggroDecayTimer / gameTickRate);
-
-			ss << "Aggro Level: " << currentAggroData.aggroLevel << std::endl;
-			ss << "Aggro Decay Timer: " << std::format("{:.2f}", decayTimerInSeconds) << "s" << std::endl;
-			ss << "Player Has Aggro: " << (currentAggroData.playerHasAggro ? "True" : "False") << std::endl;
-				 
+			ss << "Aggro Level: " << formatOrWaiting(ss, true, [&](std::ostream& o) {
+				lockOrThrow(getAggroDataOptionalWeak.value(), getAggroData);
+				o << getAggroData->getAggroData().aggroLevel;
+			}) << std::endl;
+			ss << "Aggro Decay Timer: " << formatOrWaiting(ss, true, [&](std::ostream& o) {
+				lockOrThrow(getAggroDataOptionalWeak.value(), getAggroData);
+				const auto currentAggroData = getAggroData->getAggroData();
+				o << std::format("{:.2f}", currentAggroData.aggroDecayTimer == 0 ? 0.f : ((float)currentAggroData.aggroDecayTimer / gameTickRate)) << "s";
+			}) << std::endl;
+			ss << "Player Has Aggro: " << formatOrWaiting(ss, true, [&](std::ostream& o) {
+				lockOrThrow(getAggroDataOptionalWeak.value(), getAggroData);
+				o << (getAggroData->getAggroData().playerHasAggro ? "True" : "False");
+			}) << std::endl;
 		}
 
 		if (getCurrentBSPOptionalWeak.has_value())
 		{
-			lockOrThrow(getCurrentBSPOptionalWeak.value(), getCurrentBSP);
-			const auto currentBSP = getCurrentBSP->getCurrentBSP();
-			ss << "BSP Index: " << currentBSP << std::endl;
+			ss << "BSP Index: " << formatOrWaiting(ss, true, [&](std::ostream& o) {
+				lockOrThrow(getCurrentBSPOptionalWeak.value(), getCurrentBSP);
+				o << getCurrentBSP->getCurrentBSP();
+			}) << std::endl;
 		}
 
 		if (getCurrentBSPSetOptionalWeak.has_value())
 		{
-			lockOrThrow(getCurrentBSPSetOptionalWeak.value(), getCurrentBSPSet);
-			const auto currentBSPSet = getCurrentBSPSet->getCurrentBSPSet();
 
 
-			ss << "BSP Set: " << currentBSPSet.to_string().substr(currentBSPSet.to_string().find('1')) << std::endl;
+			ss << "BSP Set: " << formatOrWaiting(ss, true, [&](std::ostream& o) {
+				lockOrThrow(getCurrentBSPSetOptionalWeak.value(), getCurrentBSPSet);
+				const auto currentBSPSet = getCurrentBSPSet->getCurrentBSPSet();
+				o << currentBSPSet.to_string().substr(currentBSPSet.to_string().find('1'));
+			}) << std::endl;
 
 		}
 
 		if (getNextObjectDatumOptionalWeak.has_value())
 		{
-			lockOrThrow(getNextObjectDatumOptionalWeak.value(), getNextObjectDatum);
-			ss << "Next Object Datum: " << getNextObjectDatum->getNextObjectDatum() << std::endl;
+			ss << "Next Object Datum: " << formatOrWaiting(ss, true, [&](std::ostream& o) {
+				lockOrThrow(getNextObjectDatumOptionalWeak.value(), getNextObjectDatum);
+				o << getNextObjectDatum->getNextObjectDatum();
+			}) << std::endl;
 
 		}
 
@@ -70,31 +79,39 @@ public:
 
 		if (getCurrentRNGSeedOptionalWeak.has_value())
 		{
-			lockOrThrow(getCurrentRNGSeedOptionalWeak.value(), getCurrentRNG);
-			ss << std::format(" Seed: 0x{:08X}", getCurrentRNG->getCurrentRNGSeed()) << std::endl;
+			ss << " Seed: " << formatOrWaiting(ss, true, [&](std::ostream& o) {
+				lockOrThrow(getCurrentRNGSeedOptionalWeak.value(), getCurrentRNG);
+				o << std::format("0x{:08X}", getCurrentRNG->getCurrentRNGSeed());
+			}) << std::endl;
 		}
 
 		if (getCurrentRNGOptionalWeak.has_value())
 		{
-			lockOrThrow(getCurrentRNGOptionalWeak.value(), getCurrentRNG);
-			ss << std::format(" Value: 0x{:08X}", getCurrentRNG->getCurrentRNG()) << std::endl;
+			ss << " Value: " << formatOrWaiting(ss, true, [&](std::ostream& o) {
+				lockOrThrow(getCurrentRNGOptionalWeak.value(), getCurrentRNG);
+				o << std::format("0x{:08X}", getCurrentRNG->getCurrentRNG());
+			}) << std::endl;
 		}
 
 		if (getRNGStepsOptionalWeak.has_value())
 		{
-			lockOrThrow(getRNGStepsOptionalWeak.value(), getCurrentRNG);
-			const uint32_t rngSteps = getCurrentRNG->getRNGStepsSinceSeed();
-			const bool previousTickKnown = lastRNGStepsTick.has_value() && lastRNGStepsTick.value() + 1 == gameTick;
-			const std::string stepsLastTick = previousTickKnown ? std::format("+{}", rngSteps - lastRNGSteps) : "+?";
-			ss << std::format(" Steps: {} ({})", rngSteps, stepsLastTick) << std::endl;
-			lastRNGSteps     = rngSteps;
-			lastRNGStepsTick = gameTick;
+			ss << " Steps: " << formatOrWaiting(ss, true, [&](std::ostream& o) {
+				lockOrThrow(getRNGStepsOptionalWeak.value(), getCurrentRNG);
+				const uint32_t rngSteps = getCurrentRNG->getRNGStepsSinceSeed();
+				const bool previousTickKnown = lastRNGStepsTick.has_value() && lastRNGStepsTick.value() + 1 == gameTick;
+				const std::string stepsLastTick = previousTickKnown ? std::format("+{}", rngSteps - lastRNGSteps) : "+?";
+				o << std::format("{} ({})", rngSteps, stepsLastTick);
+				lastRNGSteps     = rngSteps;
+				lastRNGStepsTick = gameTick;
+			}) << std::endl;
 		}
 
 		if (getCurrentNonSimRNGOptionalWeak.has_value())
 		{
-			lockOrThrow(getCurrentNonSimRNGOptionalWeak.value(), getCurrentRNG);
-			ss << std::format(" Non-sim Value: 0x{:08X}", getCurrentRNG->getCurrentNonSimRNG()) << std::endl;
+			ss << " Non-sim Value: " << formatOrWaiting(ss, true, [&](std::ostream& o) {
+				lockOrThrow(getCurrentNonSimRNGOptionalWeak.value(), getCurrentRNG);
+				o << std::format("0x{:08X}", getCurrentRNG->getCurrentNonSimRNG());
+			}) << std::endl;
 		}
 
 		return ss.str();
