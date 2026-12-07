@@ -424,9 +424,14 @@ private:
 							createNestedElement(GUIElementEnum::consoleCommandGUI),
 							createNestedElement(GUIElementEnum::consoleCommandSettings),
 							createNestedElement(GUIElementEnum::disableBarriersToggle),
+							createNestedElement(GUIElementEnum::goldenMoaModeGUI),
 							createNestedElement(GUIElementEnum::soundClassGainAdjusterToggle),
 							createNestedElement(GUIElementEnum::soundClassGainAdjusterSettings),
 						}));
+
+				case GUIElementEnum::goldenMoaModeGUI:
+					return std::optional<std::shared_ptr<IGUIElement>>(std::make_shared<GUIComboEnum<SettingsEnums::GoldenMoaMode, 100.f>>
+						(game, ToolTipCollection("Overrides which golden moa statues spawn.\nDefault: this week's scavenger hunt. None: no moas. All: every moa placement.\nApplies on the next level load or mission restart."), "Golden Moas", settings->goldenMoaMode));
 
 				case GUIElementEnum::speedhackGUI:
 					return std::optional<std::shared_ptr<IGUIElement>>(std::make_shared<GUISpeedhack>

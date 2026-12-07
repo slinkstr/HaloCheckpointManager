@@ -759,6 +759,16 @@
 		</Version>
 	</VersionedEntry>
 
+	<!-- Scavenger hunt (golden moa) definition lookup, FUN_14034b184 on 1.3528 Steam. Shared tail "mov rax, [rsp+0x28]" right before "cmp rbx, [rax+0x48]" (found node vs map end).
+	scan nw "48 8b 44 24 28 48 3b 58 48 74 ?? 4c 8b 44 24 30 40 b5 01 0f 10 43 30" -->
+	<VersionedEntry Name="scavengerDefinitionLookupFunction" Type="MultilevelPointer::ExeOffset">
+		<Version Version="1.3528.0.0" ProcessType="Steam">
+			<Offsets>
+				<Offset>0x34B289</Offset>
+			</Offsets>
+		</Version>
+	</VersionedEntry>
+
 	<!--same as above, it's one of those funcs that accesses the pause flag.
 	ALT: scan nw "48 85 d2 ** ** 4c 8d 40 18" put it on the test rdx, rdx
 	ALT: scan nw "24 fc c0 e0 05". and, shl. scroll up a bit, need to find a branch that skips a particular call (mov [rax + 18], 00000100 - lea r8, [rax + 18] - add rcx, 20) 

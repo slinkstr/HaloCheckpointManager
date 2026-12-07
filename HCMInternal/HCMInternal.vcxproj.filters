@@ -214,6 +214,9 @@
     <ClInclude Include="Speedhack.h">
       <Filter>Services\OptionalCheats\Implementations</Filter>
     </ClInclude>
+    <ClInclude Include="GoldenMoaOverride.h">
+      <Filter>Services\OptionalCheats\Implementations</Filter>
+    </ClInclude>
     <ClInclude Include="Invulnerability.h">
       <Filter>Services\OptionalCheats\Implementations</Filter>
     </ClInclude>
@@ -1147,6 +1150,9 @@
       <Filter>Services</Filter>
     </ClCompile>
     <ClCompile Include="Speedhack.cpp">
+      <Filter>Services\OptionalCheats\Implementations</Filter>
+    </ClCompile>
+    <ClCompile Include="GoldenMoaOverride.cpp">
       <Filter>Services\OptionalCheats\Implementations</Filter>
     </ClCompile>
     <ClCompile Include="Invulnerability.cpp">
