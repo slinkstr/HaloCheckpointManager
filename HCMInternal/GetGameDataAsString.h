@@ -3,9 +3,9 @@
 #include "GameState.h"
 #include "GetAggroData.h"
 #include "GetNextObjectDatum.h"
-#include "GetCurrentRNG.h"
 #include "GetCurrentBSP.h"
 #include "GetCurrentBSPSet.h"
+#include "FormatOrWaiting.h"
 
 template <GameState::Value gameT>
 class GetGameDataAsString
@@ -25,50 +25,49 @@ public:
 
 		if (getAggroDataOptionalWeak.has_value())
 		{
-			lockOrThrow(getAggroDataOptionalWeak.value(), getAggroData);
-			const auto currentAggroData = getAggroData->getAggroData();
-
-
 			constexpr float gameTickRate = gameT == GameState::Value::Halo1 ? 30.f : 60.f;
 
-			float decayTimerInSeconds = currentAggroData.aggroDecayTimer == 0 ? 0.f : ((float)currentAggroData.aggroDecayTimer / gameTickRate);
-
-			ss << "Aggro Level: " << currentAggroData.aggroLevel << std::endl;
-			ss << "Aggro Decay Timer: " << std::format("{:.2f}", decayTimerInSeconds) << "s" << std::endl;
-			ss << "Player Has Aggro: " << (currentAggroData.playerHasAggro ? "True" : "False") << std::endl;
-				 
-		}
-
-		if (getCurrentRNGOptionalWeak.has_value())
-		{
-			lockOrThrow(getCurrentRNGOptionalWeak.value(), getCurrentRNG);
-			const auto currentRNG = getCurrentRNG->getCurrentRNG();
-
-			ss << "RNG Seed: " << currentRNG << std::endl;
-
+			ss << "Aggro Level: " << formatOrWaiting(ss, true, [&](std::ostream& o) {
+				lockOrThrow(getAggroDataOptionalWeak.value(), getAggroData);
+				o << getAggroData->getAggroData().aggroLevel;
+			}) << std::endl;
+			ss << "Aggro Decay Timer: " << formatOrWaiting(ss, true, [&](std::ostream& o) {
+				lockOrThrow(getAggroDataOptionalWeak.value(), getAggroData);
+				const auto currentAggroData = getAggroData->getAggroData();
+				o << std::format("{:.2f}", currentAggroData.aggroDecayTimer == 0 ? 0.f : ((float)currentAggroData.aggroDecayTimer / gameTickRate)) << "s";
+			}) << std::endl;
+			ss << "Player Has Aggro: " << formatOrWaiting(ss, true, [&](std::ostream& o) {
+				lockOrThrow(getAggroDataOptionalWeak.value(), getAggroData);
+				o << (getAggroData->getAggroData().playerHasAggro ? "True" : "False");
+			}) << std::endl;
 		}
 
 		if (getCurrentBSPOptionalWeak.has_value())
 		{
-			lockOrThrow(getCurrentBSPOptionalWeak.value(), getCurrentBSP);
-			const auto currentBSP = getCurrentBSP->getCurrentBSP();
-			ss << "BSP Index: " << currentBSP << std::endl;
+			ss << "BSP Index: " << formatOrWaiting(ss, true, [&](std::ostream& o) {
+				lockOrThrow(getCurrentBSPOptionalWeak.value(), getCurrentBSP);
+				o << getCurrentBSP->getCurrentBSP();
+			}) << std::endl;
 		}
 
 		if (getCurrentBSPSetOptionalWeak.has_value())
 		{
-			lockOrThrow(getCurrentBSPSetOptionalWeak.value(), getCurrentBSPSet);
-			const auto currentBSPSet = getCurrentBSPSet->getCurrentBSPSet();
 
 
-			ss << "BSP Set: " << currentBSPSet.to_string().substr(currentBSPSet.to_string().find('1')) << std::endl;
+			ss << "BSP Set: " << formatOrWaiting(ss, true, [&](std::ostream& o) {
+				lockOrThrow(getCurrentBSPSetOptionalWeak.value(), getCurrentBSPSet);
+				const auto currentBSPSet = getCurrentBSPSet->getCurrentBSPSet();
+				o << currentBSPSet.to_string().substr(currentBSPSet.to_string().find('1'));
+			}) << std::endl;
 
 		}
 
 		if (getNextObjectDatumOptionalWeak.has_value())
 		{
-			lockOrThrow(getNextObjectDatumOptionalWeak.value(), getNextObjectDatum);
-			ss << "Next Object Datum: " << getNextObjectDatum->getNextObjectDatum() << std::endl;
+			ss << "Next Object Datum: " << formatOrWaiting(ss, true, [&](std::ostream& o) {
+				lockOrThrow(getNextObjectDatumOptionalWeak.value(), getNextObjectDatum);
+				o << getNextObjectDatum->getNextObjectDatum();
+			}) << std::endl;
 
 		}
 
@@ -79,7 +78,6 @@ public:
 
 	std::optional<std::weak_ptr<GetAggroData>> getAggroDataOptionalWeak;
 	std::optional<std::weak_ptr<GetNextObjectDatum>> getNextObjectDatumOptionalWeak;
-	std::optional<std::weak_ptr<GetCurrentRNG>> getCurrentRNGOptionalWeak = std::nullopt;
 	std::optional<std::weak_ptr<GetCurrentBSP>> getCurrentBSPOptionalWeak = std::nullopt;
 	std::optional<std::weak_ptr<GetCurrentBSPSet>> getCurrentBSPSetOptionalWeak = std::nullopt;
 	bool showGameTick = false;

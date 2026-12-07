@@ -1525,7 +1525,7 @@
 		<Version Version="1.3528.0.0" Game="Halo3ODST">
 			<Module>halo3odst.dll</Module>
 			<Offsets>
-				<Offset>0xC1B30</Offset>
+				<Offset>0x5AB9DB</Offset>
 			</Offsets>
 		</Version>
 
@@ -2823,7 +2823,136 @@
 				<Offset>0x2EA74F8</Offset>
 			</Offsets>
 		</Version>
+		<Version Version="1.3528.0.0" Game="Halo2">
+			<Module>halo2.dll</Module>
+			<Offsets>
+				<Offset>0xE80A50</Offset>
+				<Offset>0x0</Offset>
+			</Offsets>
+		</Version>
+	</VersionedEntry>
 
+	<!--first offset is the "random math" block's slot in the module's TLS block-->
+	<VersionedEntry Name="currentRNG" Type="MultilevelPointer::ModuleTlsOffset">
+		<Version Version="1.3528.0.0" Game="Halo3">
+			<Module>halo3.dll</Module>
+			<Offsets>
+				<Offset>0x550</Offset>
+				<Offset>0x0</Offset>
+			</Offsets>
+		</Version>
+		<Version Version="1.3528.0.0" Game="Halo3ODST">
+			<Module>halo3odst.dll</Module>
+			<Offsets>
+				<Offset>0x588</Offset>
+				<Offset>0x0</Offset>
+			</Offsets>
+		</Version>
+		<Version Version="1.3528.0.0" Game="HaloReach">
+			<Module>haloreach.dll</Module>
+			<Offsets>
+				<Offset>0x658</Offset>
+				<Offset>0x0</Offset>
+			</Offsets>
+		</Version>
+		<Version Version="1.3528.0.0" Game="Halo4">
+			<Module>halo4.dll</Module>
+			<Offsets>
+				<Offset>0x650</Offset>
+				<Offset>0x0</Offset>
+			</Offsets>
+		</Version>
+	</VersionedEntry>
+
+	<!--game_globals->options.random_seed, copied into currentRNG at map start-->
+	<VersionedEntry Name="currentRNGSeed" Type="MultilevelPointer::ModuleOffset">
+		<Version Version="1.3528.0.0" Game="Halo1">
+			<Module>halo1.dll</Module>
+			<Offsets>
+				<Offset>0x2D91330</Offset>
+				<Offset>0x20</Offset>
+			</Offsets>
+		</Version>
+		<Version Version="1.3528.0.0" Game="Halo2">
+			<Module>halo2.dll</Module>
+			<Offsets>
+				<Offset>0xE80A78</Offset>
+				<Offset>0x20</Offset>
+			</Offsets>
+		</Version>
+	</VersionedEntry>
+
+	<!--first offset is the "game globals" block's slot in the module's TLS block-->
+	<VersionedEntry Name="currentRNGSeed" Type="MultilevelPointer::ModuleTlsOffset">
+		<Version Version="1.3528.0.0" Game="Halo3">
+			<Module>halo3.dll</Module>
+			<Offsets>
+				<Offset>0x48</Offset>
+				<Offset>0x20</Offset>
+			</Offsets>
+		</Version>
+		<Version Version="1.3528.0.0" Game="Halo3ODST">
+			<Module>halo3odst.dll</Module>
+			<Offsets>
+				<Offset>0x40</Offset>
+				<Offset>0x20</Offset>
+			</Offsets>
+		</Version>
+		<Version Version="1.3528.0.0" Game="HaloReach">
+			<Module>haloreach.dll</Module>
+			<Offsets>
+				<Offset>0x48</Offset>
+				<Offset>0x20</Offset>
+			</Offsets>
+		</Version>
+		<Version Version="1.3528.0.0" Game="Halo4">
+			<Module>halo4.dll</Module>
+			<Offsets>
+				<Offset>0x40</Offset>
+				<Offset>0x30</Offset>
+			</Offsets>
+		</Version>
+	</VersionedEntry>
+
+	<!--second RNG state, seeded once from the clock at engine init and never reset per level-->
+	<VersionedEntry Name="currentNonSimRNG" Type="MultilevelPointer::ModuleOffset">
+		<Version Version="1.3528.0.0" Game="Halo1">
+			<Module>halo1.dll</Module>
+			<Offsets>
+				<Offset>0x2EA74F4</Offset>
+			</Offsets>
+		</Version>
+		<Version Version="1.3528.0.0" Game="Halo2">
+			<Module>halo2.dll</Module>
+			<Offsets>
+				<Offset>0xE80A50</Offset>
+				<Offset>0x4</Offset>
+			</Offsets>
+		</Version>
+		<Version Version="1.3528.0.0" Game="Halo3">
+			<Module>halo3.dll</Module>
+			<Offsets>
+				<Offset>0x2D6731C</Offset>
+			</Offsets>
+		</Version>
+		<Version Version="1.3528.0.0" Game="Halo3ODST">
+			<Module>halo3odst.dll</Module>
+			<Offsets>
+				<Offset>0x2DA75D8</Offset>
+			</Offsets>
+		</Version>
+		<Version Version="1.3528.0.0" Game="HaloReach">
+			<Module>haloreach.dll</Module>
+			<Offsets>
+				<Offset>0x2D533EC</Offset>
+			</Offsets>
+		</Version>
+		<Version Version="1.3528.0.0" Game="Halo4">
+			<Module>halo4.dll</Module>
+			<Offsets>
+				<Offset>0x496A4C4</Offset>
+			</Offsets>
+		</Version>
 	</VersionedEntry>
 
 	<VersionedEntry Name="injectRequirements" Type="injectRequirements">

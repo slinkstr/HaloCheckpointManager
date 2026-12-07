@@ -26,6 +26,7 @@
 #include "GetCurrentBSPSet.h"
 
 #include "GetGameDataAsString.h"
+#include "GetRngDataAsString.h"
 #include "GetPlayerDataAsString.h"
 #include "GetEntityDataAsString.h"
 
@@ -49,11 +50,13 @@ private:
 	GameState mGame;
 	bool isActive = false;
 	GetGameDataAsString<gameT> getGameDataAsString;
+	GetRngDataAsString getRngDataAsString;
 	GetPlayerDataAsString<gameT> getPlayerDataAsString;
 	GetEntityDataAsString<gameT> getEntityDataAsString;
 
 
 
+	bool currentlyTrackingRNG;
 	bool currentlyTrackingPlayer;
 	bool currentlyTrackingCustomObject;
 
@@ -155,6 +158,10 @@ private:
 		{
 			DisplayedText nextText;
 			nextText.text = getGameDataAsString.buildDataString(currentGameTick);
+			if (currentlyTrackingRNG)
+			{
+				nextText.text.append(getRngDataAsString.buildDataString(currentGameTick));
+			}
 			if (currentlyTrackingPlayer)
 			{
 				nextText.text.append(getPlayerDataAsString.buildDataString());
@@ -282,7 +289,11 @@ private:
 	// settings callbacks (all bind to same func)
 	ScopedCallback<ToggleEvent> display2DInfoShowGameTickCallback;
 	ScopedCallback<ToggleEvent> display2DInfoShowAggroCallback;
-	ScopedCallback<ToggleEvent> display2DInfoShowRNGCallback;
+	ScopedCallback<ToggleEvent> display2DInfoTrackRNGCallback;
+	ScopedCallback<ToggleEvent> display2DInfoShowRNGValueCallback;
+	ScopedCallback<ToggleEvent> display2DInfoShowRNGSeedCallback;
+	ScopedCallback<ToggleEvent> display2DInfoShowNonSimRNGValueCallback;
+	ScopedCallback<ToggleEvent> display2DInfoShowRNGStepsCallback;
 	ScopedCallback<ToggleEvent> display2DInfoShowBSPCallback;
 	ScopedCallback<ToggleEvent> display2DInfoShowBSPSetCallback;
 	ScopedCallback<ToggleEvent> display2DInfoShowNextObjectDatumCallback;
@@ -322,7 +333,13 @@ private:
 		{
 			lockOrThrow(settingsWeak, settings);
 			getGameDataAsString.showGameTick = settings->display2DInfoShowGameTick->GetValue();
-			getGameDataAsString.getCurrentRNGOptionalWeak = settings->display2DInfoShowRNG->GetValue() ? this->getCurrentRNGOptionalWeak : std::nullopt;
+
+			currentlyTrackingRNG = settings->display2DInfoTrackRNG->GetValue();
+			getRngDataAsString.getCurrentRNGOptionalWeak       = settings->display2DInfoShowRNGValue->GetValue()       ? this->getCurrentRNGOptionalWeak : std::nullopt;
+			getRngDataAsString.getCurrentRNGSeedOptionalWeak   = settings->display2DInfoShowRNGSeed->GetValue()        ? this->getCurrentRNGOptionalWeak : std::nullopt;
+			getRngDataAsString.getCurrentNonSimRNGOptionalWeak = settings->display2DInfoShowNonSimRNGValue->GetValue() ? this->getCurrentRNGOptionalWeak : std::nullopt;
+			getRngDataAsString.getRNGStepsOptionalWeak         = settings->display2DInfoShowRNGSteps->GetValue()       ? this->getCurrentRNGOptionalWeak : std::nullopt;
+
 			getGameDataAsString.getCurrentBSPOptionalWeak = settings->display2DInfoShowBSP->GetValue() ? this->getCurrentBSPOptionalWeak : std::nullopt;
 			getGameDataAsString.getCurrentBSPSetOptionalWeak = settings->display2DInfoShowBSPSet->GetValue() ? this->getCurrentBSPSetOptionalWeak : std::nullopt;
 			getGameDataAsString.getAggroDataOptionalWeak = settings->display2DInfoShowAggro->GetValue() ? this->getAggroDataOptionalWeak : std::nullopt;
@@ -411,10 +428,15 @@ public:
 		getEntityDataAsString(resolveDependentCheat(GetObjectAddress)),
 		getPlayerDataAsString(resolveDependentCheat(GetObjectAddress), resolveDependentCheat(GetPlayerDatum)),
 		getGameDataAsString(),
+		getRngDataAsString(),
 		display2DInfoFontSizeCallback(dicon.Resolve<SettingsStateAndEvents>().lock()->display2DInfoFontSize->valueChangedEvent, [this](float& n) { fontSize = n; }),
 		setSettingCallback(display2DInfoShowGameTick, bool),
 		setSettingCallback(display2DInfoShowAggro, bool),
-		setSettingCallback(display2DInfoShowRNG, bool),
+		setSettingCallback(display2DInfoTrackRNG, bool),
+		setSettingCallback(display2DInfoShowRNGValue, bool),
+		setSettingCallback(display2DInfoShowRNGSeed, bool),
+		setSettingCallback(display2DInfoShowNonSimRNGValue, bool),
+		setSettingCallback(display2DInfoShowRNGSteps, bool),
 		setSettingCallback(display2DInfoShowBSP, bool),
 		setSettingCallback(display2DInfoShowBSPSet, bool),
 		setSettingCallback(display2DInfoShowNextObjectDatum, bool),

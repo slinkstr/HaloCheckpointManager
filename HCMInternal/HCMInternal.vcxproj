@@ -425,6 +425,7 @@
     <ClInclude Include="GetCurrentLevelCode.h" />
     <ClInclude Include="GetEntityDataAsString.h" />
     <ClInclude Include="GetGameDataAsString.h" />
+    <ClInclude Include="GetRngDataAsString.h" />
     <ClInclude Include="GetHavokAnchorPoint.h" />
     <ClInclude Include="GetHavokComponent.h" />
     <ClInclude Include="GetNextObjectDatum.h" />

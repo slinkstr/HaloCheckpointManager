@@ -2,6 +2,7 @@
 #include "MultilevelPointer.h"
 #include "ModuleCache.h"
 #include "WindowsUtilities.h"
+#include <TlHelp32.h>
 
 // static, only needs to be set once
 void* MultilevelPointerSpecialisation::ExeOffset::mEXEAddress = nullptr;
@@ -137,6 +138,159 @@ bool MultilevelPointerSpecialisation::Resolved::resolve(uintptr_t* resolvedOut) 
 void MultilevelPointerSpecialisation::BaseOffset::updateBaseAddress(void* const& baseAddress)
 {
 	this->mBaseAddress = baseAddress;
+}
+
+
+namespace
+{
+	constexpr size_t          tebThreadLocalStoragePointerOffset = 0x58;
+	constexpr THREADINFOCLASS threadBasicInformationClass        = (THREADINFOCLASS)0;
+	constexpr auto            threadRescanInterval               = std::chrono::milliseconds(250);
+
+	struct ThreadBasicInformation
+	{
+		NTSTATUS exitStatus;
+		PVOID tebBaseAddress;
+		CLIENT_ID clientId;
+		ULONG_PTR affinityMask;
+		LONG priority;
+		LONG basePriority;
+	};
+
+	using NtQueryInformationThreadFn = NTSTATUS(NTAPI*)(HANDLE, THREADINFOCLASS, PVOID, ULONG, PULONG);
+
+	std::optional<uint32_t> readModuleTlsIndex(HMODULE module)
+	{
+		auto moduleBase = (uintptr_t)module;
+		auto dosHeader = (const IMAGE_DOS_HEADER*)moduleBase;
+		auto ntHeaders = (const IMAGE_NT_HEADERS64*)(moduleBase + dosHeader->e_lfanew);
+		const auto& tlsDirectoryEntry = ntHeaders->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_TLS];
+		if (tlsDirectoryEntry.VirtualAddress == 0)
+		{
+			return std::nullopt;
+		}
+		auto tlsDirectory = (const IMAGE_TLS_DIRECTORY64*)(moduleBase + tlsDirectoryEntry.VirtualAddress);
+		if (tlsDirectory->AddressOfIndex == 0 || IsBadReadPtr((void*)tlsDirectory->AddressOfIndex, sizeof(uint32_t)))
+		{
+			return std::nullopt;
+		}
+		return *(const uint32_t*)tlsDirectory->AddressOfIndex;
+	}
+
+	std::vector<uintptr_t> getThreadTlsArraysOfCurrentProcess()
+	{
+		std::vector<uintptr_t> result;
+		static auto ntQueryInformationThread = (NtQueryInformationThreadFn)GetProcAddress(GetModuleHandleA("ntdll.dll"), "NtQueryInformationThread");
+		if (!ntQueryInformationThread)
+		{
+			return result;
+		}
+
+		HANDLE snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPTHREAD, 0);
+		if (snapshot == INVALID_HANDLE_VALUE)
+		{
+			return result;
+		}
+
+		const DWORD currentProcessId = GetCurrentProcessId();
+		THREADENTRY32 threadEntry{ .dwSize = sizeof(THREADENTRY32) };
+		for (BOOL hasEntry = Thread32First(snapshot, &threadEntry); hasEntry; hasEntry = Thread32Next(snapshot, &threadEntry))
+		{
+			if (threadEntry.th32OwnerProcessID != currentProcessId)
+			{
+				continue;
+			}
+
+			HANDLE thread = OpenThread(THREAD_QUERY_LIMITED_INFORMATION, FALSE, threadEntry.th32ThreadID);
+			if (!thread)
+			{
+				continue;
+			}
+
+			ThreadBasicInformation basicInformation{};
+			if (NT_SUCCESS(ntQueryInformationThread(thread, threadBasicInformationClass, &basicInformation, sizeof(basicInformation), nullptr))
+				&& basicInformation.tebBaseAddress)
+			{
+				auto tlsArrayAddress = (uintptr_t)basicInformation.tebBaseAddress + tebThreadLocalStoragePointerOffset;
+				if (!IsBadReadPtr((void*)tlsArrayAddress, sizeof(uintptr_t)) && *(uintptr_t*)tlsArrayAddress)
+				{
+					result.push_back(*(uintptr_t*)tlsArrayAddress); /**/PLOG_INFO << "DEBUG-TLS scan tid " << threadEntry.th32ThreadID << " tlsArray " << std::hex << *(uintptr_t*)tlsArrayAddress << std::dec;
+				}
+			}
+			CloseHandle(thread);
+		}
+		CloseHandle(snapshot);
+		return result;
+	}
+}
+
+bool MultilevelPointerSpecialisation::ModuleTlsOffset::resolveOnThread(uintptr_t threadTlsArray, uint32_t tlsIndex, uintptr_t* resolvedOut) const
+{
+	auto moduleTlsBlockAddress = threadTlsArray + (uintptr_t)tlsIndex * sizeof(uintptr_t);
+	if (IsBadReadPtr((void*)moduleTlsBlockAddress, sizeof(uintptr_t)))
+	{
+		return false;
+	}
+	auto moduleTlsBlock = *(void**)moduleTlsBlockAddress;
+	if (!moduleTlsBlock)
+	{
+		return false;
+	}
+	return dereferencePointer(moduleTlsBlock, this->mOffsets, resolvedOut);
+}
+
+uintptr_t MultilevelPointerSpecialisation::ModuleTlsOffset::findThreadTlsArrayThatResolves(uint32_t tlsIndex) const
+{
+	uintptr_t unused;
+	for (auto threadTlsArray : getThreadTlsArraysOfCurrentProcess())
+	{
+		if (resolveOnThread(threadTlsArray, tlsIndex, &unused))
+		{
+			/**/PLOG_INFO << "DEBUG-TLS picked tlsArray " << std::hex << threadTlsArray << " resolves to " << unused << " value " << (IsBadReadPtr((void*)unused, sizeof(uint32_t)) ? std::string("unreadable") : std::format("{:08X}", *(uint32_t*)unused)) << std::dec; return threadTlsArray;
+		}
+	}
+	return 0;
+}
+
+bool MultilevelPointerSpecialisation::ModuleTlsOffset::resolve(uintptr_t* resolvedOut) const
+{
+	auto moduleAddress = ModuleCache::getModuleHandle(this->mModuleName);
+	if (!moduleAddress.has_value())
+	{
+		*SetLastErrorByRef() << "ModuleTlsOffset resolution failed, modulecache did not contain this MLP's module: " << wstr_to_str(this->mModuleName) << std::endl;
+		return false;
+	}
+
+	auto tlsIndex = readModuleTlsIndex(moduleAddress.value());
+	if (!tlsIndex.has_value())
+	{
+		*SetLastErrorByRef() << "ModuleTlsOffset resolution failed, module has no TLS index: " << wstr_to_str(this->mModuleName) << std::endl;
+		return false;
+	}
+
+	std::scoped_lock lock(mCacheMutex);
+	if (mCachedThreadTlsArray && resolveOnThread(mCachedThreadTlsArray, tlsIndex.value(), resolvedOut) && /**/[&] { if (!IsBadReadPtr((void*)*resolvedOut, 4) && *(uint32_t*)*resolvedOut == 0) { PLOG_INFO << "DEBUG-TLS cached zero at " << std::hex << *resolvedOut << " cachedArray " << mCachedThreadTlsArray << std::dec; } return true; }())
+	{
+		return true;
+	}
+	/**/PLOG_INFO << "DEBUG-TLS cache dropped, was " << std::hex << mCachedThreadTlsArray << std::dec; mCachedThreadTlsArray = 0;
+
+	// Enumerating threads costs milliseconds and this runs per frame, so a failed lookup (eg main menu, loading) is retried at a limited rate.
+	auto now = std::chrono::steady_clock::now();
+	if (now - mLastThreadScan < threadRescanInterval)
+	{
+		*SetLastErrorByRef() << "ModuleTlsOffset resolution failed, no game thread has this chain populated yet" << std::endl;
+		return false;
+	}
+	mLastThreadScan = now;
+
+	mCachedThreadTlsArray = findThreadTlsArrayThatResolves(tlsIndex.value());
+	if (!mCachedThreadTlsArray)
+	{
+		*SetLastErrorByRef() << "ModuleTlsOffset resolution failed, no game thread has this chain populated" << std::endl;
+		return false;
+	}
+	return resolveOnThread(mCachedThreadTlsArray, tlsIndex.value(), resolvedOut);
 }
 
 

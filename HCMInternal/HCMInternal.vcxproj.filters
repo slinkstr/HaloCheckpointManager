@@ -508,6 +508,9 @@
     <ClInclude Include="GetGameDataAsString.h">
       <Filter>Services\OptionalCheats\Implementations\DataStringGetters</Filter>
     </ClInclude>
+    <ClInclude Include="GetRngDataAsString.h">
+      <Filter>Services\OptionalCheats\Implementations\DataStringGetters</Filter>
+    </ClInclude>
     <ClInclude Include="GetObjectTagName.h">
       <Filter>Services\OptionalCheats\Implementations\Services</Filter>
     </ClInclude>
