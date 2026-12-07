@@ -26,6 +26,7 @@
 #include "GetCurrentBSPSet.h"
 
 #include "GetGameDataAsString.h"
+#include "GetRngDataAsString.h"
 #include "GetPlayerDataAsString.h"
 #include "GetEntityDataAsString.h"
 
@@ -49,6 +50,7 @@ private:
 	GameState mGame;
 	bool isActive = false;
 	GetGameDataAsString<gameT> getGameDataAsString;
+	GetRngDataAsString getRngDataAsString;
 	GetPlayerDataAsString<gameT> getPlayerDataAsString;
 	GetEntityDataAsString<gameT> getEntityDataAsString;
 
@@ -155,6 +157,7 @@ private:
 		{
 			DisplayedText nextText;
 			nextText.text = getGameDataAsString.buildDataString(currentGameTick);
+				nextText.text.append(getRngDataAsString.buildDataString(currentGameTick));
 			if (currentlyTrackingPlayer)
 			{
 				nextText.text.append(getPlayerDataAsString.buildDataString());
@@ -328,10 +331,10 @@ private:
 			getGameDataAsString.showGameTick = settings->display2DInfoShowGameTick->GetValue();
 
 			const bool trackRNG = settings->display2DInfoTrackRNG->GetValue();
-			getGameDataAsString.getCurrentRNGOptionalWeak       = trackRNG && settings->display2DInfoShowRNGValue->GetValue()       ? this->getCurrentRNGOptionalWeak : std::nullopt;
-			getGameDataAsString.getCurrentRNGSeedOptionalWeak   = trackRNG && settings->display2DInfoShowRNGSeed->GetValue()        ? this->getCurrentRNGOptionalWeak : std::nullopt;
-			getGameDataAsString.getCurrentNonSimRNGOptionalWeak = trackRNG && settings->display2DInfoShowNonSimRNGValue->GetValue() ? this->getCurrentRNGOptionalWeak : std::nullopt;
-			getGameDataAsString.getRNGStepsOptionalWeak         = trackRNG && settings->display2DInfoShowRNGSteps->GetValue()       ? this->getCurrentRNGOptionalWeak : std::nullopt;
+			getRngDataAsString.getCurrentRNGOptionalWeak       = trackRNG && settings->display2DInfoShowRNGValue->GetValue()       ? this->getCurrentRNGOptionalWeak : std::nullopt;
+			getRngDataAsString.getCurrentRNGSeedOptionalWeak   = trackRNG && settings->display2DInfoShowRNGSeed->GetValue()        ? this->getCurrentRNGOptionalWeak : std::nullopt;
+			getRngDataAsString.getCurrentNonSimRNGOptionalWeak = trackRNG && settings->display2DInfoShowNonSimRNGValue->GetValue() ? this->getCurrentRNGOptionalWeak : std::nullopt;
+			getRngDataAsString.getRNGStepsOptionalWeak         = trackRNG && settings->display2DInfoShowRNGSteps->GetValue()       ? this->getCurrentRNGOptionalWeak : std::nullopt;
 
 			getGameDataAsString.getCurrentBSPOptionalWeak = settings->display2DInfoShowBSP->GetValue() ? this->getCurrentBSPOptionalWeak : std::nullopt;
 			getGameDataAsString.getCurrentBSPSetOptionalWeak = settings->display2DInfoShowBSPSet->GetValue() ? this->getCurrentBSPSetOptionalWeak : std::nullopt;
@@ -421,6 +424,7 @@ public:
 		getEntityDataAsString(resolveDependentCheat(GetObjectAddress)),
 		getPlayerDataAsString(resolveDependentCheat(GetObjectAddress), resolveDependentCheat(GetPlayerDatum)),
 		getGameDataAsString(),
+		getRngDataAsString(),
 		display2DInfoFontSizeCallback(dicon.Resolve<SettingsStateAndEvents>().lock()->display2DInfoFontSize->valueChangedEvent, [this](float& n) { fontSize = n; }),
 		setSettingCallback(display2DInfoShowGameTick, bool),
 		setSettingCallback(display2DInfoShowAggro, bool),
