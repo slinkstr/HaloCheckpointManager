@@ -11,10 +11,7 @@ public:
 	{
 		ss.str("");
 
-		if (getCurrentRNGSeedOptionalWeak.has_value() || getCurrentRNGOptionalWeak.has_value() || getRNGStepsOptionalWeak.has_value() || getCurrentNonSimRNGOptionalWeak.has_value())
-		{
-			ss << "RNG Data: " << std::endl;
-		}
+		ss << "RNG Data: " << std::endl;
 
 		if (getCurrentRNGSeedOptionalWeak.has_value())
 		{

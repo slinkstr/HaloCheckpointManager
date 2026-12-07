@@ -56,6 +56,7 @@ private:
 
 
 
+	bool currentlyTrackingRNG;
 	bool currentlyTrackingPlayer;
 	bool currentlyTrackingCustomObject;
 
@@ -157,7 +158,10 @@ private:
 		{
 			DisplayedText nextText;
 			nextText.text = getGameDataAsString.buildDataString(currentGameTick);
+			if (currentlyTrackingRNG)
+			{
 				nextText.text.append(getRngDataAsString.buildDataString(currentGameTick));
+			}
 			if (currentlyTrackingPlayer)
 			{
 				nextText.text.append(getPlayerDataAsString.buildDataString());
@@ -330,11 +334,11 @@ private:
 			lockOrThrow(settingsWeak, settings);
 			getGameDataAsString.showGameTick = settings->display2DInfoShowGameTick->GetValue();
 
-			const bool trackRNG = settings->display2DInfoTrackRNG->GetValue();
-			getRngDataAsString.getCurrentRNGOptionalWeak       = trackRNG && settings->display2DInfoShowRNGValue->GetValue()       ? this->getCurrentRNGOptionalWeak : std::nullopt;
-			getRngDataAsString.getCurrentRNGSeedOptionalWeak   = trackRNG && settings->display2DInfoShowRNGSeed->GetValue()        ? this->getCurrentRNGOptionalWeak : std::nullopt;
-			getRngDataAsString.getCurrentNonSimRNGOptionalWeak = trackRNG && settings->display2DInfoShowNonSimRNGValue->GetValue() ? this->getCurrentRNGOptionalWeak : std::nullopt;
-			getRngDataAsString.getRNGStepsOptionalWeak         = trackRNG && settings->display2DInfoShowRNGSteps->GetValue()       ? this->getCurrentRNGOptionalWeak : std::nullopt;
+			currentlyTrackingRNG = settings->display2DInfoTrackRNG->GetValue();
+			getRngDataAsString.getCurrentRNGOptionalWeak       = settings->display2DInfoShowRNGValue->GetValue()       ? this->getCurrentRNGOptionalWeak : std::nullopt;
+			getRngDataAsString.getCurrentRNGSeedOptionalWeak   = settings->display2DInfoShowRNGSeed->GetValue()        ? this->getCurrentRNGOptionalWeak : std::nullopt;
+			getRngDataAsString.getCurrentNonSimRNGOptionalWeak = settings->display2DInfoShowNonSimRNGValue->GetValue() ? this->getCurrentRNGOptionalWeak : std::nullopt;
+			getRngDataAsString.getRNGStepsOptionalWeak         = settings->display2DInfoShowRNGSteps->GetValue()       ? this->getCurrentRNGOptionalWeak : std::nullopt;
 
 			getGameDataAsString.getCurrentBSPOptionalWeak = settings->display2DInfoShowBSP->GetValue() ? this->getCurrentBSPOptionalWeak : std::nullopt;
 			getGameDataAsString.getCurrentBSPSetOptionalWeak = settings->display2DInfoShowBSPSet->GetValue() ? this->getCurrentBSPSetOptionalWeak : std::nullopt;
