@@ -246,7 +246,7 @@ uintptr_t MultilevelPointerSpecialisation::ModuleTlsOffset::findThreadTlsArrayTh
 	{
 		if (resolveOnThread(threadTlsArray, tlsIndex, &unused))
 		{
-			/**/PLOG_INFO << "DEBUG-TLS picked tlsArray " << std::hex << threadTlsArray << " resolves to " << unused << std::dec; return threadTlsArray;
+			/**/PLOG_INFO << "DEBUG-TLS picked tlsArray " << std::hex << threadTlsArray << " resolves to " << unused << " value " << (IsBadReadPtr((void*)unused, sizeof(uint32_t)) ? std::string("unreadable") : std::format("{:08X}", *(uint32_t*)unused)) << std::dec; return threadTlsArray;
 		}
 	}
 	return 0;
