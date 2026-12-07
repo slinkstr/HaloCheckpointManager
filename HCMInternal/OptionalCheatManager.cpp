@@ -108,6 +108,7 @@
 #include "GameEngineDetail.h"
 #include "ForceMissionRestart.h"
 #include "GoldenMoaOverride.h"
+#include "SkipLobbyCountdown.h"
 
 
 #include "DIContainer.h"
@@ -121,21 +122,21 @@
 
 typedef std::map<std::pair<GameState, OptionalCheatEnum>, std::shared_ptr<IOptionalCheat>> CheatCollection;
 
-class OptionalCheatManager::OptionalCheatStore 
+class OptionalCheatManager::OptionalCheatStore
 {
 public:
 
 private:
 
 	// Cheats that depend on other cheats will need to access this to check if they're already initialised before attempting to init it themselves.
-	// This collection is the central owner keeping all the optional cheats alive until HCM shuts down. 
+	// This collection is the central owner keeping all the optional cheats alive until HCM shuts down.
 		// Once the OptionalCheatManager goes out of scope in App.h, the OptionalCheatStore destructor will be called, this cheatCollection will be reset, and thus all the IOptionalCheats will in turn have their destructors called etc etc
 	std::shared_ptr<CheatCollection> cheatCollection = std::make_shared<CheatCollection>();
 	DIContainer<IMakeOrGetCheat, SettingsStateAndEvents, PointerDataStore, IGetMCCVersion, IMCCStateHook, ISharedMemory, IMessagesGUI, RuntimeExceptionHandler, DirPathContainer, ModalDialogRenderer, ControlServiceContainer, RenderEvent, DirectXRenderEvent, HotkeyDefinitions> dicon;
 
 
 public:
-	OptionalCheatStore(std::shared_ptr<IMakeOrGetCheat> cheatConstructor, 
+	OptionalCheatStore(std::shared_ptr<IMakeOrGetCheat> cheatConstructor,
 		std::shared_ptr<SettingsStateAndEvents> settings,
 		std::shared_ptr<PointerDataStore> ptr,
 		std::shared_ptr<IGetMCCVersion> ver,
@@ -153,8 +154,8 @@ public:
 		// Create a Dependency-Injection container with the dependencies that the cheats will need.
 		// Remember: you need to register types as the base interface the optionalCheats will want to resolve
 		dicon(cheatConstructor, settings, ptr, ver, mccStateHook, sharedMem, mes, exp, std::make_shared<DirPathContainer>(dirPath), modal, control, overlayRenderEvent, foregroundDirectXRenderEvent, hotkeyDefinitions)
-	{ 
-		
+	{
+
 	}
 
 	~OptionalCheatStore()
@@ -201,17 +202,17 @@ public:
 		cheatCollection = cheatStore.lock()->cheatCollection;
 		PLOG_DEBUG << "Looping over required services";
 
-		
+
 		// Create cheats on multiple threads. Only one thread will access the cheatCollection at a time, but this way exceptions won't block execution of the next getOrMakeCheat
 		std::vector<std::thread> createCheatThreads;
-		
+
 		for (const std::pair<GameState, OptionalCheatEnum>& gameCheatPair : reqSer->getAllRequiredServices())
 		{
 			auto& th = createCheatThreads.emplace_back(std::thread([gameCheatPair, cheatStore,info, this]() {
 				try
 				{
 					std::lock_guard<std::mutex> lock(cheatCollectionMutex2);
-					// Try to create the cheat. 
+					// Try to create the cheat.
 					getOrMakeCheat(gameCheatPair, cheatStore.lock()->dicon);
 					info->setInfo(gameCheatPair, {});
 				}
@@ -227,7 +228,7 @@ public:
 					info->setInfo(gameCheatPair, { converted });
 				}
 				}));
-			
+
 
 		}
 
@@ -240,7 +241,7 @@ public:
 				th.join();
 				PLOG_VERBOSE << "joining thread";
 			}
-				
+
 		}
 		PLOG_DEBUG << "createCheatThreads finished execution";
 
@@ -261,13 +262,13 @@ public:
 OptionalCheatManager::OptionalCheatManager(std::shared_ptr<IGUIRequiredServices> reqSer, std::shared_ptr<OptionalCheatInfo> info,
 	/* rest is cheat construction stuff that will get stuffed into a DIContainer later*/
 	std::shared_ptr<SettingsStateAndEvents> settings,
-	std::shared_ptr<PointerDataStore> ptr, 
-	std::shared_ptr<IGetMCCVersion> ver, 
-	std::shared_ptr<IMCCStateHook> mccStateHook, 
-	std::shared_ptr<ISharedMemory> sharedMem, 
-	std::shared_ptr<IMessagesGUI> mes, 
-	std::shared_ptr<RuntimeExceptionHandler> exp, 
-	std::string dirPath, 
+	std::shared_ptr<PointerDataStore> ptr,
+	std::shared_ptr<IGetMCCVersion> ver,
+	std::shared_ptr<IMCCStateHook> mccStateHook,
+	std::shared_ptr<ISharedMemory> sharedMem,
+	std::shared_ptr<IMessagesGUI> mes,
+	std::shared_ptr<RuntimeExceptionHandler> exp,
+	std::string dirPath,
 	std::shared_ptr<ModalDialogRenderer> modal,
 	std::shared_ptr<ControlServiceContainer> control,
 	std::shared_ptr<RenderEvent> overlayRenderEvent,
@@ -308,12 +309,12 @@ case OptionalCheatEnum::_var:																	\
 	}																							\
 	cheatCollectionMutex.unlock();																\
 	outVal = cheatCollection->at(gameCheatPair);												\
-	return outVal;	
+	return outVal;
 
 	// Boost macro shenanigans so we can parse every optionalCheatEnum at once
-#define _PPSTUFF_MAKECASE2(r, d, _var)  _PPSTUFF_MAKECASE1(_var) 
+#define _PPSTUFF_MAKECASE2(r, d, _var)  _PPSTUFF_MAKECASE1(_var)
 #define _PPSTUFF_MAKECASE_SEQ(vseq) _PPSTUFF_MAKECASE1(BOOST_PP_SEQ_HEAD(vseq)) \
-        BOOST_PP_SEQ_FOR_EACH(_PPSTUFF_MAKECASE2,,BOOST_PP_SEQ_TAIL(vseq)) 
+        BOOST_PP_SEQ_FOR_EACH(_PPSTUFF_MAKECASE2,,BOOST_PP_SEQ_TAIL(vseq))
 #define MAKECASE(...) _PPSTUFF_MAKECASE_SEQ(BOOST_PP_VARIADIC_TO_SEQ(__VA_ARGS__))
 
 	switch (gameCheatPair.second)
@@ -321,11 +322,11 @@ case OptionalCheatEnum::_var:																	\
 		MAKECASE(ALLOPTIONALCHEATS1);
 		MAKECASE(ALLOPTIONALCHEATS2);
 		/* Expands to:
-		 
-		 case OptionalCheatEnum::ForceCheckpoint: 
+
+		 case OptionalCheatEnum::ForceCheckpoint:
 		 cheatCollectionMutex.lock();
 		 if(!cheatCollection->contains(gameCheatPair))
-		 { 
+		 {
 		 cheatCollectionMutex.unlock();
 		 std::shared_ptr<IOptionalCheat> cheat = std::make_shared<ForceCheckpoint>(gameCheatPair.first, dicon);
 		 cheatCollectionMutex.lock();
@@ -334,7 +335,7 @@ case OptionalCheatEnum::_var:																	\
 		 cheatCollectionMutex.unlock();
 		 outVal = cheatCollection->at(gameCheatPair);
 		 return outVal;
-		 
+
 
 		 .. for every OptionalCheatEnum value */
 	default:

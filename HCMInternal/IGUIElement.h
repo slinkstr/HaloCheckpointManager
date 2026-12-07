@@ -5,6 +5,7 @@
 #include "imgui_stdlib.h"
 #include "HotkeyRenderer.h"
 #include "ToolTipCollection.h"
+#include "GUIChildWindowFlags.h"
 class IGUIElement
 {
 protected:

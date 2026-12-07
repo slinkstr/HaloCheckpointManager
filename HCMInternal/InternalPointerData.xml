@@ -442,6 +442,24 @@
 		</Version>
 	</VersionedEntry>
 
+	<!--lobby start countdown duration in seconds (float, default 5.0). Overwritten from the title config key "kMatchStartingTimer"; find the float stored by the function referencing that string-->
+	<VersionedEntry Name="matchStartingTimer" Type="MultilevelPointer::ExeOffset">
+		<Version Version="1.3528.0.0" ProcessType="Steam">
+			<Offsets>
+				<Offset>0x3C7D18C</Offset>
+			</Offsets>
+		</Version>
+	</VersionedEntry>
+
+	<!--the title config's store to matchStartingTimer, F3 0F 11 05 rel32 (movss [matchStartingTimer], xmm0). Runs once, when leaving the splash screen-->
+	<VersionedEntry Name="matchStartingTimerStore" Type="MultilevelPointer::ExeOffset">
+		<Version Version="1.3528.0.0" ProcessType="Steam">
+			<Offsets>
+				<Offset>0x2CA47D</Offset>
+			</Offsets>
+		</Version>
+	</VersionedEntry>
+
 	<!--gameIndicator (old shitty one) +0x78-->
 	<VersionedEntry Name="levelIndicator" Type="MultilevelPointer::ExeOffset">
 		<Version Version="1.2094.0.0" ProcessType="Steam">

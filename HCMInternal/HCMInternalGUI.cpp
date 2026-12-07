@@ -5,6 +5,7 @@
 #include "MCCStateHook.h"
 #include "imgui.h"
 #include "Lapua.h"
+#include "GUIChildWindowFlags.h"
 #define addTooltip(x) if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) ImGui::SetTooltip(x)
 
 
@@ -209,7 +210,10 @@ void HCMInternalGUI::primaryRender()
 
 
 
-		ImGuiWindowFlags blockInputsIfNoCursor = *mIsCursorShowing == true ? ImGuiWindowFlags_None : ImGuiWindowFlags_NoInputs & ImGuiWindowFlags_NoMouseInputs;
+		// MCC leaves isCursorShowing false on the splash screen and first main menu after injection, even with the cursor visible.
+		bool isInGame                          = mccStateHook->getCurrentMCCState().currentPlayState == PlayState::Ingame;
+		ImGuiWindowFlags blockInputsIfNoCursor = isInGame && !*mIsCursorShowing ? ImGuiWindowFlags_NoMouseInputs : ImGuiWindowFlags_None;
+		GUIChildWindowFlags = blockInputsIfNoCursor;
 
 		ImGui::SetNextWindowCollapsed(!m_WindowOpen);
 		m_WindowOpen = ImGui::Begin(m_WindowOpen ? "Halo Checkpoint Manager###HCM" : "HCM###HCM", nullptr, windowFlags | blockInputsIfNoCursor); // Create window. Returns false when window collapsed
@@ -228,6 +232,7 @@ void HCMInternalGUI::primaryRender()
 		}
 
 		ImGui::End(); // end main window
+		GUIChildWindowFlags = ImGuiWindowFlags_None;
 
 	}
 

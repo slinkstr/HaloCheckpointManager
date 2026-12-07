@@ -46,7 +46,7 @@ public:
 		{
 
 
-			ImGui::BeginChild(mLabelText.c_str(), { 0, currentHeight - GUISpacing });
+			ImGui::BeginChild(mLabelText.c_str(), { 0, currentHeight - GUISpacing }, ImGuiChildFlags_None, GUIChildWindowFlags);
 
 			if constexpr (showTypeLabelWhenVertical)
 			{

@@ -277,6 +277,9 @@
     <ClInclude Include="IGUIElement.h">
       <Filter>Services\GUI\GUIElements</Filter>
     </ClInclude>
+    <ClInclude Include="GUIChildWindowFlags.h">
+      <Filter>Services\GUI\GUIElements</Filter>
+    </ClInclude>
     <ClInclude Include="GUIInvulnerability.h">
       <Filter>Services\GUI\GUIElements</Filter>
     </ClInclude>
@@ -623,6 +626,9 @@
       <Filter>Services</Filter>
     </ClInclude>
     <ClInclude Include="OBSBypassCheck.h">
+      <Filter>Services\OptionalCheats\Implementations</Filter>
+    </ClInclude>
+    <ClInclude Include="SkipLobbyCountdown.h">
       <Filter>Services\OptionalCheats\Implementations</Filter>
     </ClInclude>
     <ClInclude Include="SetPlayerHealth.h">

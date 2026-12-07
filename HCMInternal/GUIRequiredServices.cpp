@@ -37,6 +37,10 @@ const std::map <GUIElementEnum, std::vector<OptionalCheatEnum>> GUIRequiredServi
 			{OptionalCheatEnum::HideWatermarkCheck}
 	},
 
+	{GUIElementEnum::skipLobbyCountdownToggleGUI,
+			{OptionalCheatEnum::SkipLobbyCountdown}
+	},
+
 		{GUIElementEnum::disableBarriersToggle,
 			{OptionalCheatEnum::DisableBarriers}
 	},

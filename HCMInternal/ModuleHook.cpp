@@ -256,7 +256,7 @@ bool ModuleMidHook::isHookInstalled() const
 
 bool ModulePatch::isHookInstalled() const
 {
-	std::vector<byte> currentBytes;
-	if (!mOriginalFunction->readArrayData(&currentBytes, mOriginalBytes.size())) return false;
+	std::vector<byte> currentBytes(mPatchedBytes.size());
+	if (!mOriginalFunction->readArrayData(currentBytes.data(), currentBytes.size())) return false;
 	return currentBytes == mPatchedBytes;
 }

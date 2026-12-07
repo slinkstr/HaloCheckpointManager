@@ -396,6 +396,7 @@
     <ClInclude Include="IUpdateCameraTransform.h" />
     <ClInclude Include="Lapua.h" />
     <ClInclude Include="OBSBypassCheck.h" />
+    <ClInclude Include="SkipLobbyCountdown.h" />
     <ClInclude Include="Renderer2D.h" />
     <ClInclude Include="OBSBypassManager.h" />
     <ClInclude Include="SetPlayerHealth.h" />
@@ -505,6 +506,7 @@
     <ClInclude Include="GUIInvulnerability.h" />
     <ClInclude Include="IAnchorPoint.h" />
     <ClInclude Include="IGUIElement.h" />
+    <ClInclude Include="GUIChildWindowFlags.h" />
     <ClInclude Include="GUIElementConstructor.h" />
     <ClInclude Include="GuiElementEnum.h" />
     <ClInclude Include="GUIRequiredServices.h" />

@@ -1,5 +1,6 @@
 #include "pch.h"
 #include "HotkeyRendererImpl.h"
+#include "GUIChildWindowFlags.h"
 
 
 
@@ -24,7 +25,7 @@ void HotkeyRendererImpl::renderHotkey(std::optional<RebindableHotkeyEnum> hotkey
 		auto hotkey = hotkeyDefinitions->getAllRebindableHotkeys().at(hotkeyEnum.value());
 
 		ImGui::PushID(hotkey->getName().data());
-		ImGui::BeginChild("HotkeyChild", { (float)pixelWidth, GUIFrameHeight });
+		ImGui::BeginChild("HotkeyChild", { (float)pixelWidth, GUIFrameHeight }, ImGuiChildFlags_None, GUIChildWindowFlags);
 		ImGui::AlignTextToFramePadding();
 		ImGui::Text(hotkey->getBindingTextShort().data());
 		addTooltip(std::format("{} hotkeys: {}", hotkey->getName().data(), hotkey->getBindingText().data()).c_str());

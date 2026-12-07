@@ -111,7 +111,8 @@ ForceMissionRestart,\
 GameEngineDetail,\
 GameEngineFunctions,\
 ViewAngle3D,\
-GoldenMoaOverride
+GoldenMoaOverride,\
+SkipLobbyCountdown
 
 
 enum class OptionalCheatEnum {
