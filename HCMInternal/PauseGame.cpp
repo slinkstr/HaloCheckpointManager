@@ -74,6 +74,7 @@ public:
 		bool requested = this->IPauseService::serviceIsRequested() && !this->IOverridePauseService::serviceIsRequested();
 
 		PLOG_INFO << "PauseGame service is turning " << (requested ? "ON!" : "OFF!");
+/**/	PLOG_INFO << "DEBUG-RNGTICK pause " << (requested ? "on" : "off") << " (pause requested " << this->IPauseService::serviceIsRequested() << ", advance override " << this->IOverridePauseService::serviceIsRequested() << ")";
 		PLOG_DEBUG << "this->IPauseService::serviceIsRequested(): " << (this->IPauseService::serviceIsRequested() ? "true" : "false");
 		PLOG_DEBUG << "this->IOverridePauseService::serviceIsRequested(): " << (this->IOverridePauseService::serviceIsRequested() ? "true" : "false");
 

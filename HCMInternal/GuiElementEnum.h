@@ -71,6 +71,7 @@
 		((forceFutureCheckpointTick, (ALL_SUPPORTED_GAMES)))\
 		((forceFutureCheckpointFill, (ALL_SUPPORTED_GAMES)))\
 	((forceMissionRestartGUI, (ALL_SUPPORTED_GAMES)))\
+	((checkpointSoundHistoryToggleGUI, (Halo3ODST)))\
 ((cheatsHeadingGUI, (ALL_SUPPORTED_GAMES)))\
 	((speedhackGUI, (ALL_SUPPORTED_GAMES)))\
 	((invulnGUI, (ALL_SUPPORTED_GAMES)))\

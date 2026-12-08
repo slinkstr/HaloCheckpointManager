@@ -125,6 +125,9 @@ const std::map <GUIElementEnum, std::vector<OptionalCheatEnum>> GUIRequiredServi
 	},
 
 	
+	{GUIElementEnum::checkpointSoundHistoryToggleGUI,
+			{OptionalCheatEnum::CheckpointSoundHistory}
+	},
 	{GUIElementEnum::goldenMoaModeGUI,
 			{OptionalCheatEnum::GoldenMoaOverride}
 	},

@@ -2892,6 +2892,47 @@
 		</Version>
 	</VersionedEntry>
 
+	<!--"deterministic game sound globals" game-state block (0x1300 bytes): its slot in the module's TLS block. Allocated by FUN_1801fb6a8, but campaign never points the sound permutation history at it-->
+	<VersionedEntry Name="deterministicGameSoundGlobals" Type="MultilevelPointer::ModuleTlsOffset">
+		<Version Version="1.3528.0.0" Game="Halo3ODST">
+			<Module>halo3odst.dll</Module>
+			<Offsets>
+				<Offset>0x5A0</Offset>
+				<Offset>0x0</Offset>
+			</Offsets>
+		</Version>
+	</VersionedEntry>
+
+	<!--pointer to the played sound permutation bits that game_sound_deterministic (FUN_1801fb7c8) reads and writes around its deterministic random pick-->
+	<VersionedEntry Name="soundPermutationHistory" Type="MultilevelPointer::ModuleOffset">
+		<Version Version="1.3528.0.0" Game="Halo3ODST">
+			<Module>halo3odst.dll</Module>
+			<Offsets>
+				<Offset>0x46E5748</Offset>
+			</Offsets>
+		</Version>
+	</VersionedEntry>
+
+	<!--pointer to the non-game-state buffer that soundPermutationHistory points at outside multiplayer-->
+	<VersionedEntry Name="soundPermutationHistoryNonGameState" Type="MultilevelPointer::ModuleOffset">
+		<Version Version="1.3528.0.0" Game="Halo3ODST">
+			<Module>halo3odst.dll</Module>
+			<Offsets>
+				<Offset>0x46E5750</Offset>
+			</Offsets>
+		</Version>
+	</VersionedEntry>
+
+	<!--per-map init of the sound permutation history (FUN_1801fb780): "cmp byte [game options + 0], 2; jne" picks the game-state block only in multiplayer. This is the 2-byte jne-->
+	<VersionedEntry Name="soundPermutationHistoryModeCheck" Type="MultilevelPointer::ModuleOffset">
+		<Version Version="1.3528.0.0" Game="Halo3ODST">
+			<Module>halo3odst.dll</Module>
+			<Offsets>
+				<Offset>0x1FB7A0</Offset>
+			</Offsets>
+		</Version>
+	</VersionedEntry>
+
 	<!--game_globals->options.random_seed, copied into currentRNG at map start-->
 	<VersionedEntry Name="currentRNGSeed" Type="MultilevelPointer::ModuleOffset">
 		<Version Version="1.3528.0.0" Game="Halo1">

@@ -37,6 +37,7 @@ public:
 				const bool previousTickKnown = lastRNGStepsTick.has_value() && lastRNGStepsTick.value() + 1 == gameTick;
 				const std::string stepsLastTick = previousTickKnown ? std::format("+{}", rngSteps - lastRNGSteps) : "+?";
 				o << std::format("{} ({})", rngSteps, stepsLastTick);
+/**/			PLOG_INFO << std::format("DEBUG-RNGTICK tick {} value 0x{:08X} steps {} delta {} nonsim 0x{:08X}", gameTick, getCurrentRNG->getCurrentRNG(), rngSteps, stepsLastTick, getCurrentRNG->getCurrentNonSimRNG());
 				lastRNGSteps     = rngSteps;
 				lastRNGStepsTick = gameTick;
 			}) << std::endl;

@@ -252,6 +252,31 @@ uintptr_t MultilevelPointerSpecialisation::ModuleTlsOffset::findThreadTlsArrayTh
 	return 0;
 }
 
+bool MultilevelPointerSpecialisation::ModuleTlsOffset::resolveOnCurrentThread(uintptr_t* resolvedOut) const
+{
+	auto moduleAddress = ModuleCache::getModuleHandle(this->mModuleName);
+	if (!moduleAddress.has_value())
+	{
+		*SetLastErrorByRef() << "ModuleTlsOffset resolution failed, modulecache did not contain this MLP's module: " << wstr_to_str(this->mModuleName) << std::endl;
+		return false;
+	}
+
+	auto tlsIndex = readModuleTlsIndex(moduleAddress.value());
+	if (!tlsIndex.has_value())
+	{
+		*SetLastErrorByRef() << "ModuleTlsOffset resolution failed, module has no TLS index: " << wstr_to_str(this->mModuleName) << std::endl;
+		return false;
+	}
+
+	auto currentThreadTlsArray = (uintptr_t)__readgsqword(tebThreadLocalStoragePointerOffset);
+	if (!resolveOnThread(currentThreadTlsArray, tlsIndex.value(), resolvedOut))
+	{
+		*SetLastErrorByRef() << "ModuleTlsOffset resolution failed, the current thread does not have this chain populated" << std::endl;
+		return false;
+	}
+	return true;
+}
+
 bool MultilevelPointerSpecialisation::ModuleTlsOffset::resolve(uintptr_t* resolvedOut) const
 {
 	auto moduleAddress = ModuleCache::getModuleHandle(this->mModuleName);

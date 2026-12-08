@@ -109,6 +109,7 @@
 #include "ForceMissionRestart.h"
 #include "GoldenMoaOverride.h"
 #include "SkipLobbyCountdown.h"
+#include "CheckpointSoundHistory.h"
 
 
 #include "DIContainer.h"

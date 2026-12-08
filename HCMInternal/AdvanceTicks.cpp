@@ -50,6 +50,7 @@ private:
 		else  // we have advanced enough ticks!
 		{
 			PLOG_VERBOSE << "advance ticks ending pause override";
+/**/		PLOG_INFO << "DEBUG-RNGTICK advance end at tick " << tickCount;
 			pauseOverrideRequest.reset(); // discard the pauseOverrideRequest, which will repause the game.
 			mGameTickEventCallback.reset(); // discard the onGameTickEvent callback
 		}
@@ -80,6 +81,7 @@ private:
 
 
 			advanceTicksCount = settings->advanceTicksCount->GetValue();
+/**/		PLOG_INFO << "DEBUG-RNGTICK advance start " << advanceTicksCount << " ticks at tick " << gameTickEventHook->getCurrentGameTick();
 			mGameTickEventCallback = gameTickEventHook->getGameTickEvent()->subscribe([this](uint32_t i) {onGameTickEvent(i); });
 			pauseOverrideRequest = pauseService->makeOverrideScopedRequest();
 

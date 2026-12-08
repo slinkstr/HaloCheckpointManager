@@ -1313,6 +1313,13 @@ public:
 			nameof(skipLobbyCountdownToggle)
 		);
 
+	std::shared_ptr<BinarySetting<bool>> checkpointSoundHistoryToggle = std::make_shared<BinarySetting<bool>>
+		(
+			false,
+			[](bool in) { return true; },
+			nameof(checkpointSoundHistoryToggle)
+		);
+
 	std::shared_ptr<BinarySetting<SimpleMath::Vector2>> setPlayerHealthVec2 = std::make_shared<BinarySetting<SimpleMath::Vector2>>
 		(
 			SimpleMath::Vector2(1.f, 1.f), // full health, full shields
@@ -2038,6 +2045,7 @@ public:
 	std::vector<std::shared_ptr<SerialisableSetting>> allSerialisableOptions
 	{
 		skipLobbyCountdownToggle,
+		checkpointSoundHistoryToggle,
 		changeOOBBackgroundColor,
 		soundClassGainDialog,
 			soundClassGainAmbience,

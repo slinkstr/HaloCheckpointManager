@@ -210,6 +210,8 @@ namespace MultilevelPointerSpecialisation // So we don't pollute global namespac
 	public:
 		explicit ModuleTlsOffset(const std::wstring_view& moduleName, const std::vector<int64_t> offsets, bitOffsetT bitOffset = 0) : mModuleName(moduleName), mOffsets(offsets), MultilevelPointer(bitOffset) {}
 		bool MultilevelPointer::resolve(uintptr_t* resolvedOut) const override;
+		// For callers already running on a game thread (eg inside a game hook), which skips the thread scan and its risk of picking another thread's block.
+		bool resolveOnCurrentThread(uintptr_t* resolvedOut) const;
 		std::wstring_view getModuleName() { return mModuleName; }
 		const bitOffsetT getBitOffset() { return mBitOffset; }
 	};

@@ -112,7 +112,8 @@ GameEngineDetail,\
 GameEngineFunctions,\
 ViewAngle3D,\
 GoldenMoaOverride,\
-SkipLobbyCountdown
+SkipLobbyCountdown,\
+CheckpointSoundHistory
 
 
 enum class OptionalCheatEnum {

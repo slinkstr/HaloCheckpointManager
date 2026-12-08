@@ -247,6 +247,7 @@ private:
 							createNestedElement(GUIElementEnum::naturalCheckpointDisableGUI),
 							createNestedElement(GUIElementEnum::forceFutureCheckpointGUI),
 							createNestedElement(GUIElementEnum::forceMissionRestartGUI),
+							createNestedElement(GUIElementEnum::checkpointSoundHistoryToggleGUI),
 
 						}));
 
@@ -404,6 +405,10 @@ private:
 				case GUIElementEnum::forceMissionRestartGUI:
 					return std::optional<std::shared_ptr<IGUIElement>>(std::make_shared<GUISimpleButton<true>>
 						(game, ToolTipCollection("Forces the mission to restart, same as doing it from the pause menu"), RebindableHotkeyEnum::forceMissionRestart, "Force Mission Restart", settings->forceMissionRestartEvent));
+
+				case GUIElementEnum::checkpointSoundHistoryToggleGUI:
+					return std::optional<std::shared_ptr<IGUIElement>>(std::make_shared<GUISimpleToggle<false>>
+						(game, ToolTipCollection("Stores which sound permutations have played in checkpoints, like multiplayer does.\nIn campaign the game keeps this history outside of checkpoints, so reverting to the same checkpoint can pick sounds differently and shift the random number generator (eg enemy weapon spread).\nCheckpoints made while this is on replay the same as the original playthrough. Checkpoints made while it was off do not contain the history."),std::nullopt, "Save sound history in checkpoints", settings->checkpointSoundHistoryToggle));
 
 
 			case GUIElementEnum::cheatsHeadingGUI:
