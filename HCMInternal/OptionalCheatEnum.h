@@ -112,6 +112,7 @@ GameEngineDetail,\
 GameEngineFunctions,\
 ViewAngle3D,\
 GoldenMoaOverride,\
+InjectRngSeed,\
 SkipLobbyCountdown,\
 CheckpointSoundHistory
 

@@ -435,6 +435,7 @@ private:
 							createNestedElement(GUIElementEnum::consoleCommandSettings),
 							createNestedElement(GUIElementEnum::disableBarriersToggle),
 							createNestedElement(GUIElementEnum::goldenMoaModeGUI),
+							createNestedElement(GUIElementEnum::injectRngSeedToggleGUI),
 							createNestedElement(GUIElementEnum::soundClassGainAdjusterToggle),
 							createNestedElement(GUIElementEnum::soundClassGainAdjusterSettings),
 						}));
@@ -442,6 +443,17 @@ private:
 				case GUIElementEnum::goldenMoaModeGUI:
 					return std::optional<std::shared_ptr<IGUIElement>>(std::make_shared<GUIComboEnum<SettingsEnums::GoldenMoaMode, 100.f>>
 						(game, ToolTipCollection("Overrides which golden moa statues spawn.\nDefault: this week's scavenger hunt. None: no moas. All: every moa placement.\nApplies on the next level load or mission restart."), "Golden Moas", settings->goldenMoaMode));
+
+				case GUIElementEnum::injectRngSeedToggleGUI:
+					return std::optional<std::shared_ptr<IGUIElement>>(std::make_shared<GUIToggleWithChildren<GUIToggleWithChildrenParameters::ShowWhenTrue, false>>
+						(game, ToolTipCollection("Replaces the gameplay RNG seed with a fixed value whenever a level starts.\nApplies on the next level load or mission restart. Checkpoint reverts keep the RNG state saved in the checkpoint."), std::nullopt, "Inject RNG seed", settings->injectRngSeedToggle, headerChildElements
+							{
+							createNestedElement(GUIElementEnum::injectRngSeedValueGUI),
+							}));
+
+				case GUIElementEnum::injectRngSeedValueGUI:
+					return std::optional<std::shared_ptr<IGUIElement>>(std::make_shared<GUIInputDWORD<true>>
+						(game, ToolTipCollection("Seed to inject, in hexadecimal"), "Seed##injectRngSeed", settings->injectRngSeedValue));
 
 				case GUIElementEnum::speedhackGUI:
 					return std::optional<std::shared_ptr<IGUIElement>>(std::make_shared<GUISpeedhack>

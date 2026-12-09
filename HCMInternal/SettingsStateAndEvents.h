@@ -1507,6 +1507,20 @@ public:
 			nameof(goldenMoaMode)
 		);
 
+	std::shared_ptr<BinarySetting<bool>> injectRngSeedToggle = std::make_shared<BinarySetting<bool>>
+		(
+			false,
+			[](bool in) { return true; },
+			nameof(injectRngSeedToggle)
+		);
+
+	std::shared_ptr<BinarySetting<uint32_t>> injectRngSeedValue = std::make_shared<BinarySetting<uint32_t>>
+		(
+			0xDEADBEEF,
+			[](uint32_t in) { return true; },
+			nameof(injectRngSeedValue)
+		);
+
 
 
 	std::shared_ptr<BinarySetting<SettingsEnums::TriggerRenderStyle>> triggerOverlayRenderStyle =std::make_shared<BinarySetting<SettingsEnums::TriggerRenderStyle>>
@@ -2092,6 +2106,8 @@ public:
 		triggerOverlayRenderStyle,
 		triggerOverlayInteriorStyle,
 		goldenMoaMode,
+		injectRngSeedToggle,
+		injectRngSeedValue,
 			triggerOverlayLabelStyle,
 			triggerOverlayLabelScale,
 		triggerOverlayNormalColor,

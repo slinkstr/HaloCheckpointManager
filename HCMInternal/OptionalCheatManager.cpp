@@ -108,6 +108,7 @@
 #include "GameEngineDetail.h"
 #include "ForceMissionRestart.h"
 #include "GoldenMoaOverride.h"
+#include "InjectRngSeed.h"
 #include "SkipLobbyCountdown.h"
 #include "CheckpointSoundHistory.h"
 
