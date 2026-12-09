@@ -759,6 +759,86 @@
 		</Version>
 	</VersionedEntry>
 
+	<!--map start: load of game_globals->options.random_seed, copied into the deterministic RNG state right after (1.3528 Steam).
+	Halo1:     mov eax,[rax+0x20] before the store to the RNG global at +0xAAEFAD
+	Halo2:     mov ecx,[rdi+0x20] before the call to the RNG setter at +0x6A61F6
+	Halo3:     mov ecx,[r14+0x20] before the store to TLS slot 0x550 at +0xEEB0E
+	Halo3ODST: mov eax,[rbx+0x20] before the store to TLS slot 0x588 at +0x109AD1
+	HaloReach: mov eax,[rdi+0x20] before the store to TLS slot 0x658 at +0x5720F
+	Halo4:     mov eax,[rdi+0x30] before the store to TLS slot 0x650 at +0x99C7A
+	-->
+	<VersionedEntry Name="rngSeedLoadFunction" Type="MultilevelPointer::ModuleOffset">
+		<Version Version="1.3528.0.0" Game="Halo1">
+			<Module>halo1.dll</Module>
+			<Offsets>
+				<Offset>0xAAEFAA</Offset>
+			</Offsets>
+		</Version>
+		<Version Version="1.3528.0.0" Game="Halo2">
+			<Module>halo2.dll</Module>
+			<Offsets>
+				<Offset>0x6A61F3</Offset>
+			</Offsets>
+		</Version>
+		<Version Version="1.3528.0.0" Game="Halo3">
+			<Module>halo3.dll</Module>
+			<Offsets>
+				<Offset>0xEEB01</Offset>
+			</Offsets>
+		</Version>
+		<Version Version="1.3528.0.0" Game="Halo3ODST">
+			<Module>halo3odst.dll</Module>
+			<Offsets>
+				<Offset>0x109ABE</Offset>
+			</Offsets>
+		</Version>
+		<Version Version="1.3528.0.0" Game="HaloReach">
+			<Module>haloreach.dll</Module>
+			<Offsets>
+				<Offset>0x57203</Offset>
+			</Offsets>
+		</Version>
+		<Version Version="1.3528.0.0" Game="Halo4">
+			<Module>halo4.dll</Module>
+			<Offsets>
+				<Offset>0x99C6E</Offset>
+			</Offsets>
+		</Version>
+	</VersionedEntry>
+
+	<VersionedEntry Name="rngSeedLoadFunctionContext" Type="MidhookContextInterpreter">
+		<Version Version="1.3528.0.0" Game="Halo1">
+			<Parameters>
+				<seedField>rax+0x20</seedField>
+			</Parameters>
+		</Version>
+		<Version Version="1.3528.0.0" Game="Halo2">
+			<Parameters>
+				<seedField>rdi+0x20</seedField>
+			</Parameters>
+		</Version>
+		<Version Version="1.3528.0.0" Game="Halo3">
+			<Parameters>
+				<seedField>r14+0x20</seedField>
+			</Parameters>
+		</Version>
+		<Version Version="1.3528.0.0" Game="Halo3ODST">
+			<Parameters>
+				<seedField>rbx+0x20</seedField>
+			</Parameters>
+		</Version>
+		<Version Version="1.3528.0.0" Game="HaloReach">
+			<Parameters>
+				<seedField>rdi+0x20</seedField>
+			</Parameters>
+		</Version>
+		<Version Version="1.3528.0.0" Game="Halo4">
+			<Parameters>
+				<seedField>rdi+0x30</seedField>
+			</Parameters>
+		</Version>
+	</VersionedEntry>
+
 	<!--same as above, it's one of those funcs that accesses the pause flag.
 	ALT: scan nw "48 85 d2 ** ** 4c 8d 40 18" put it on the test rdx, rdx
 	ALT: scan nw "24 fc c0 e0 05". and, shl. scroll up a bit, need to find a branch that skips a particular call (mov [rax + 18], 00000100 - lea r8, [rax + 18] - add rcx, 20) 
