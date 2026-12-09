@@ -542,6 +542,7 @@
     <ClInclude Include="pch.h" />
     <ClInclude Include="RuntimeExceptionHandler.h" />
     <ClInclude Include="Speedhack.h" />
+    <ClInclude Include="InjectRngSeed.h" />
     <ClInclude Include="ToolTipCollection.h" />
     <ClInclude Include="UnfreezeObjectPhysics.h" />
     <ClInclude Include="UnhandledExceptionHandler.h" />
@@ -757,6 +758,7 @@
     <ClCompile Include="SharedMemoryInternal.cpp" />
     <ClCompile Include="LinearSmoother.cpp" />
     <ClCompile Include="Speedhack.cpp" />
+    <ClCompile Include="InjectRngSeed.cpp" />
     <ClCompile Include="UnfreezeObjectPhysics.cpp" />
     <ClCompile Include="UnhandledExceptionHandler.cpp" />
     <ClCompile Include="UpdateGameCameraData.cpp" />
