@@ -338,6 +338,9 @@
 	((getPlayerDatumGUI, (ALL_SUPPORTED_GAMES)))\
 	((getObjectAddressGUI, (ALL_SUPPORTED_GAMES)))\
 	((getTagAddressGUI, (ALL_SUPPORTED_GAMES)))\
+	((squadPlacementLogToggleGUI, (Halo3ODST)))\
+	((squadPlacementTrialsToggleGUI, (Halo3ODST)))\
+	((squadPlacementTrialsReseedGUI, (Halo3ODST)))\
 
 
 #define DEBUGGUIELEMENTS_ANDSUPPORTEDGAMES \

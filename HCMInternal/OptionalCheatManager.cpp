@@ -64,6 +64,7 @@
 #include "SetPlayerHealth.h"
 #include "Waypoint3D.h"
 #include "ViewAngle3D.h"
+#include "SquadPlacementLogger.h"
 #include "Render3DEventProvider.h"
 #include "MeasurePlayerDistanceToObject.h"
 #include "SkullToggler.h"

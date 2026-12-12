@@ -369,6 +369,7 @@
     <ClInclude Include="UnarySetting.h" />
     <ClInclude Include="UpdateTriggerLastChecked.h" />
     <ClInclude Include="ViewAngle3D.h" />
+    <ClInclude Include="SquadPlacementLogger.h" />
     <ClInclude Include="ViewAngleLineList.h" />
     <ClInclude Include="WaypointList.h" />
     <ClInclude Include="Waypoint3D.h" />
@@ -665,6 +666,7 @@
     <ClCompile Include="UnarySetting.cpp" />
     <ClCompile Include="UpdateTriggerLastChecked.cpp" />
     <ClCompile Include="ViewAngle3D.cpp" />
+    <ClCompile Include="SquadPlacementLogger.cpp" />
     <ClCompile Include="ViewAngleLineList.cpp" />
     <ClCompile Include="Waypoint3D.cpp" />
     <ClCompile Include="AdvanceTicks.cpp" />

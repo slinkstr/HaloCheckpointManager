@@ -904,6 +904,9 @@
     <ClInclude Include="GetTagAddressPresenter.h">
       <Filter>Services\OptionalCheats\Implementations</Filter>
     </ClInclude>
+    <ClInclude Include="SquadPlacementLogger.h">
+      <Filter>Services\OptionalCheats\Implementations</Filter>
+    </ClInclude>
     <ClInclude Include="SharedRequestProvider.h">
       <Filter>Classes\Events</Filter>
     </ClInclude>
@@ -1535,6 +1538,9 @@
     </ClCompile>
     <ClCompile Include="ViewAngle3D.cpp">
       <Filter>Services\OptionalCheats\Implementations\3D\ViewAngleLine</Filter>
+    </ClCompile>
+    <ClCompile Include="SquadPlacementLogger.cpp">
+      <Filter>Services\OptionalCheats\Implementations</Filter>
     </ClCompile>
     <ClCompile Include="SubpixelID.cpp">
       <Filter>Classes</Filter>

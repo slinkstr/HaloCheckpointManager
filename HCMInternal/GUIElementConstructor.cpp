@@ -2220,6 +2220,9 @@ private:
 						createNestedElement(GUIElementEnum::getPlayerDatumGUI),
 						createNestedElement(GUIElementEnum::getObjectAddressGUI),
 						createNestedElement(GUIElementEnum::getTagAddressGUI),
+						createNestedElement(GUIElementEnum::squadPlacementLogToggleGUI),
+						createNestedElement(GUIElementEnum::squadPlacementTrialsToggleGUI),
+						createNestedElement(GUIElementEnum::squadPlacementTrialsReseedGUI),
 						}));
 
 				case GUIElementEnum::getPlayerDatumGUI:
@@ -2235,6 +2238,18 @@ private:
 				case GUIElementEnum::getTagAddressGUI:
 					return std::optional<std::shared_ptr<IGUIElement>>(std::make_shared<GUIInputDWORD<true>>
 						(game, ToolTipCollection("Finds the address of a tag by tag datum, copying it to the clipboard"), "Get Tag Address: ", settings->getTagAddressDWORD, settings->getTagAddressEvent));
+
+				case GUIElementEnum::squadPlacementLogToggleGUI:
+					return std::optional<std::shared_ptr<IGUIElement>>(std::make_shared<GUISimpleToggle<false>>
+						(game, ToolTipCollection("Appends every ai_place of a squad to Logs\\SquadPlacements.csv with tick, seed and RNG state"), std::nullopt, "Log Squad Placements", settings->squadPlacementLogToggle));
+
+				case GUIElementEnum::squadPlacementTrialsToggleGUI:
+					return std::optional<std::shared_ptr<IGUIElement>>(std::make_shared<GUISimpleToggle<false>>
+						(game, ToolTipCollection("Mombasa Streets only: loops restart, teleport to the 030 load zone, teleport into tv_bsp_030, record whether the Ghost spawned. Results in Logs\\GhostTrials.csv"), std::nullopt, "Run 030 Ghost Trials", settings->squadPlacementTrialsToggle));
+
+				case GUIElementEnum::squadPlacementTrialsReseedGUI:
+					return std::optional<std::shared_ptr<IGUIElement>>(std::make_shared<GUISimpleToggle<false>>
+						(game, ToolTipCollection("Before each restart, write a seed from the game's own generator (as a main menu start would) into the game options"), std::nullopt, "New Seed Each Restart", settings->squadPlacementTrialsReseed));
 
 
 #ifdef HCM_DEBUG

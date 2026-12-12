@@ -490,6 +490,18 @@ const std::map <GUIElementEnum, std::vector<OptionalCheatEnum>> GUIRequiredServi
 {OptionalCheatEnum::GetTagAddressPresenter}
 			},
 
+			{ GUIElementEnum::squadPlacementLogToggleGUI,
+{OptionalCheatEnum::SquadPlacementLogger}
+			},
+
+			{ GUIElementEnum::squadPlacementTrialsToggleGUI,
+{OptionalCheatEnum::SquadPlacementLogger}
+			},
+
+			{ GUIElementEnum::squadPlacementTrialsReseedGUI,
+{OptionalCheatEnum::SquadPlacementLogger}
+			},
+
 
 			{ GUIElementEnum::soundClassGainAdjusterToggle,
 {OptionalCheatEnum::SoundClassGain}

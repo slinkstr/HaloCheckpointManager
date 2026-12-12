@@ -1885,6 +1885,27 @@ public:
 			nameof(disableFogToggle)
 		);
 
+	std::shared_ptr<BinarySetting<bool>> squadPlacementLogToggle = std::make_shared<BinarySetting<bool>>
+		(
+			false,
+			[](bool in) { return true; },
+			nameof(squadPlacementLogToggle)
+		);
+
+	std::shared_ptr<BinarySetting<bool>> squadPlacementTrialsToggle = std::make_shared<BinarySetting<bool>>
+		(
+			false,
+			[](bool in) { return true; },
+			nameof(squadPlacementTrialsToggle)
+		);
+
+	std::shared_ptr<BinarySetting<bool>> squadPlacementTrialsReseed = std::make_shared<BinarySetting<bool>>
+		(
+			true,
+			[](bool in) { return true; },
+			nameof(squadPlacementTrialsReseed)
+		);
+
 	
 
 		std::shared_ptr<BinarySetting<bool>> sensDriftOverlayToggle = std::make_shared<BinarySetting<bool>>

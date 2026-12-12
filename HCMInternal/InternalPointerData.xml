@@ -9011,6 +9011,12 @@
 
 	<!--put bp on halo1.CreateGameEngine. step out when it gets hit and see addy moved into rax immediately after, ptr scan for that-->
 	<VersionedEntry Name="gameEnginePointer" Type="MultilevelPointer::ExeOffset">
+		<Version Version="1.2094.0.0" ProcessType="Steam">
+			<Offsets>
+				<Offset>0x038DE720</Offset>
+				<Offset>0x0</Offset>
+			</Offsets>
+		</Version>
 		<Version Version="1.2448.0.0" ProcessType="Steam">
 			<Offsets>
 				<Offset>0x03A24FD8</Offset>
@@ -14390,5 +14396,167 @@
 			</Offsets>
 		</Version>
 
+	</VersionedEntry>
+	<VersionedEntry Name="squadPlacementFunction" Type="MultilevelPointer::ModuleOffset">
+		<Version Version="1.2094.0.0" Game="Halo3ODST">
+			<Module>halo3odst.dll</Module>
+			<Offsets>
+				<Offset>0x591A44</Offset>
+			</Offsets>
+		</Version>
+		<Version Version="1.3528.0.0" Game="Halo3ODST">
+			<Module>halo3odst.dll</Module>
+			<Offsets>
+				<Offset>0x5BE6A0</Offset>
+			</Offsets>
+		</Version>
+	</VersionedEntry>
+	<VersionedEntry Name="squadPlacementScenario" Type="MultilevelPointer::ModuleOffset">
+		<Version Version="1.2094.0.0" Game="Halo3ODST">
+			<Module>halo3odst.dll</Module>
+			<Offsets>
+				<Offset>0x983038</Offset>
+			</Offsets>
+		</Version>
+		<Version Version="1.3528.0.0" Game="Halo3ODST">
+			<Module>halo3odst.dll</Module>
+			<Offsets>
+				<Offset>0xA9C9B8</Offset>
+			</Offsets>
+		</Version>
+	</VersionedEntry>
+	<VersionedEntry Name="squadPlacementTagBase" Type="MultilevelPointer::ModuleOffset">
+		<Version Version="1.2094.0.0" Game="Halo3ODST">
+			<Module>halo3odst.dll</Module>
+			<Offsets>
+				<Offset>0x1C7A758</Offset>
+			</Offsets>
+		</Version>
+		<Version Version="1.3528.0.0" Game="Halo3ODST">
+			<Module>halo3odst.dll</Module>
+			<Offsets>
+				<Offset>0x2022AA8</Offset>
+			</Offsets>
+		</Version>
+	</VersionedEntry>
+	<VersionedEntry Name="squadPlacementTlsIndex" Type="MultilevelPointer::ModuleOffset">
+		<Version Version="1.2094.0.0" Game="Halo3ODST">
+			<Module>halo3odst.dll</Module>
+			<Offsets>
+				<Offset>0x982A18</Offset>
+			</Offsets>
+		</Version>
+		<Version Version="1.3528.0.0" Game="Halo3ODST">
+			<Module>halo3odst.dll</Module>
+			<Offsets>
+				<Offset>0xA8FB1C</Offset>
+			</Offsets>
+		</Version>
+	</VersionedEntry>
+	<VersionedEntry Name="squadTrialTeleportFunction" Type="MultilevelPointer::ModuleOffset">
+		<Version Version="1.2094.0.0" Game="Halo3ODST">
+			<Module>halo3odst.dll</Module>
+			<Offsets>
+				<Offset>0x1B4EFC</Offset>
+			</Offsets>
+		</Version>
+		<Version Version="1.3528.0.0" Game="Halo3ODST">
+			<Module>halo3odst.dll</Module>
+			<Offsets>
+				<Offset>0x284DA8</Offset>
+			</Offsets>
+		</Version>
+	</VersionedEntry>
+	<VersionedEntry Name="seedGeneratorFunction" Type="MultilevelPointer::ModuleOffset">
+		<Version Version="1.2094.0.0" Game="Halo3ODST">
+			<Module>halo3odst.dll</Module>
+			<Offsets>
+				<Offset>0x914FC</Offset>
+			</Offsets>
+		</Version>
+		<Version Version="1.3528.0.0" Game="Halo3ODST">
+			<Module>halo3odst.dll</Module>
+			<Offsets>
+				<Offset>0x127D04</Offset>
+			</Offsets>
+		</Version>
+	</VersionedEntry>
+	<VersionedEntry Name="gameSavePendingFlag" Type="MultilevelPointer::ModuleOffset">
+		<Version Version="1.2094.0.0" Game="Halo3ODST">
+			<Module>halo3odst.dll</Module>
+			<Offsets>
+				<Offset>0x1CE3E2C</Offset>
+			</Offsets>
+		</Version>
+		<Version Version="1.3528.0.0" Game="Halo3ODST">
+			<Module>halo3odst.dll</Module>
+			<Offsets>
+				<Offset>0x20FF6BC</Offset>
+			</Offsets>
+		</Version>
+	</VersionedEntry>
+	<VersionedEntry Name="cinematicGlobalsTlsSlot" Type="int64_t">
+		<Version Version="1.2094.0.0" Game="Halo3ODST">
+			<Offset>0xB0</Offset>
+		</Version>
+		<Version Version="1.3528.0.0" Game="Halo3ODST">
+			<Offset>0xA8</Offset>
+		</Version>
+	</VersionedEntry>
+	<VersionedEntry Name="gameSaveStateTlsSlot" Type="int64_t">
+		<Version Version="1.2094.0.0" Game="Halo3ODST">
+			<Offset>0x1B8</Offset>
+		</Version>
+		<Version Version="1.3528.0.0" Game="Halo3ODST">
+			<Offset>0x1B0</Offset>
+		</Version>
+	</VersionedEntry>
+	<VersionedEntry Name="playersTlsSlot" Type="int64_t">
+		<Version Version="1.2094.0.0" Game="Halo3ODST">
+			<Offset>0x10</Offset>
+		</Version>
+		<Version Version="1.3528.0.0" Game="Halo3ODST">
+			<Offset>0x10</Offset>
+		</Version>
+	</VersionedEntry>
+	<VersionedEntry Name="scenarioSquadsOffset" Type="int64_t">
+		<Version Version="1.2094.0.0" Game="Halo3ODST">
+			<Offset>0x3CC</Offset>
+		</Version>
+		<Version Version="1.3528.0.0" Game="Halo3ODST">
+			<Offset>0x3B8</Offset>
+		</Version>
+	</VersionedEntry>
+	<VersionedEntry Name="squadStride" Type="int64_t">
+		<Version Version="1.2094.0.0" Game="Halo3ODST">
+			<Offset>0x68</Offset>
+		</Version>
+		<Version Version="1.3528.0.0" Game="Halo3ODST">
+			<Offset>0x6C</Offset>
+		</Version>
+	</VersionedEntry>
+	<VersionedEntry Name="rngTlsSlot" Type="int64_t">
+		<Version Version="1.2094.0.0" Game="Halo3ODST">
+			<Offset>0x580</Offset>
+		</Version>
+		<Version Version="1.3528.0.0" Game="Halo3ODST">
+			<Offset>0x588</Offset>
+		</Version>
+	</VersionedEntry>
+	<VersionedEntry Name="gameGlobalsTlsSlot" Type="int64_t">
+		<Version Version="1.2094.0.0" Game="Halo3ODST">
+			<Offset>0x48</Offset>
+		</Version>
+		<Version Version="1.3528.0.0" Game="Halo3ODST">
+			<Offset>0x40</Offset>
+		</Version>
+	</VersionedEntry>
+	<VersionedEntry Name="gameGlobalsSeedOffset" Type="int64_t">
+		<Version Version="1.2094.0.0" Game="Halo3ODST">
+			<Offset>0x20</Offset>
+		</Version>
+		<Version Version="1.3528.0.0" Game="Halo3ODST">
+			<Offset>0x20</Offset>
+		</Version>
 	</VersionedEntry>
 </root>
