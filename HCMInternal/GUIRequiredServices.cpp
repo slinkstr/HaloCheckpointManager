@@ -21,7 +21,7 @@ const std::map <GUIElementEnum, std::vector<OptionalCheatEnum>> GUIRequiredServi
 			{OptionalCheatEnum::TogglePause}
 	},
 	{GUIElementEnum::advanceTicksGUI,
-			{OptionalCheatEnum::AdvanceTicks, OptionalCheatEnum::TogglePause}
+			{OptionalCheatEnum::AdvanceTicks, OptionalCheatEnum::TogglePause, OptionalCheatEnum::GameTickEventHook}
 	},
 	{GUIElementEnum::pauseAlsoFreesCursorGUI,
 			{OptionalCheatEnum::TogglePause, OptionalCheatEnum::ToggleFreeCursor}
@@ -110,10 +110,6 @@ const std::map <GUIElementEnum, std::vector<OptionalCheatEnum>> GUIRequiredServi
 	},
 	{GUIElementEnum::dumpCoreForcesSave,
 			{OptionalCheatEnum::DumpCore, OptionalCheatEnum::ForceCoreSave}
-	},
-
-	{ GUIElementEnum::forceFutureCheckpointGUI,
-	{OptionalCheatEnum::ForceFutureCheckpoint, OptionalCheatEnum::ForceCheckpoint, OptionalCheatEnum::GameTickEventHook}
 	},
 
 	{ GUIElementEnum::forceMissionRestartGUI,

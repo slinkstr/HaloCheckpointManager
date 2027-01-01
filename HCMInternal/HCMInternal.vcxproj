@@ -386,7 +386,6 @@
     <ClInclude Include="CheckpointInjectionLogger.h" />
     <ClInclude Include="DisableScreenEffects.h" />
     <ClInclude Include="EditPlayerViewAngle.h" />
-    <ClInclude Include="ForceFutureCheckpoint.h" />
     <ClInclude Include="FeatureSync.h" />
     <ClInclude Include="GetCurrentBSP.h" />
     <ClInclude Include="GetCurrentRNG.h" />
@@ -681,7 +680,6 @@
     <ClCompile Include="CheckpointInjectionLogger.cpp" />
     <ClCompile Include="DisableScreenEffects.cpp" />
     <ClCompile Include="EditPlayerViewAngle.cpp" />
-    <ClCompile Include="ForceFutureCheckpoint.cpp" />
     <ClCompile Include="FeatureSync.cpp" />
     <ClCompile Include="GetCurrentBSP.cpp" />
     <ClCompile Include="GetCurrentRNG.cpp" />

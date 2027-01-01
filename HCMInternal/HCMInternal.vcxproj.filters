@@ -640,9 +640,6 @@
     <ClInclude Include="CarrierBumpAnalyser.h">
       <Filter>Services\OptionalCheats\Implementations</Filter>
     </ClInclude>
-    <ClInclude Include="ForceFutureCheckpoint.h">
-      <Filter>Services\OptionalCheats\Implementations</Filter>
-    </ClInclude>
     <ClInclude Include="Render3DEventProvider.h">
       <Filter>Services\OptionalCheats\Implementations\3D</Filter>
     </ClInclude>
@@ -1354,9 +1351,6 @@
       <Filter>Services\OptionalCheats\Implementations</Filter>
     </ClCompile>
     <ClCompile Include="CarrierBumpAnalyser.cpp">
-      <Filter>Services\OptionalCheats\Implementations</Filter>
-    </ClCompile>
-    <ClCompile Include="ForceFutureCheckpoint.cpp">
       <Filter>Services\OptionalCheats\Implementations</Filter>
     </ClCompile>
     <ClCompile Include="Render3DEventProvider.cpp">

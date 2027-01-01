@@ -147,7 +147,6 @@ public:
 	std::shared_ptr<ActionEvent> switchBSPLoadIndexEvent = std::make_shared<ActionEvent>();
 	std::shared_ptr<ActionEvent> switchBSPUnloadIndexEvent = std::make_shared<ActionEvent>();
 	std::shared_ptr<ActionEvent> switchBSPSetFillCurrent = std::make_shared<ActionEvent>();
-	std::shared_ptr<ActionEvent> forceFutureCheckpointFillEvent = std::make_shared<ActionEvent>(); 
 	std::shared_ptr<ActionEvent> triggerOverlayFilterStringDialogEvent = std::make_shared<ActionEvent>(); 
 	std::shared_ptr<ActionEvent> triggerOverlayFilterStringCopyEvent = std::make_shared<ActionEvent>();
 	std::shared_ptr<ActionEvent> triggerOverlayFilterStringPasteEvent = std::make_shared<ActionEvent>();
@@ -405,20 +404,6 @@ public:
 			false,
 			[](bool in) { return true; },
 			nameof(autonameCoresaves)
-		);
-
-	std::shared_ptr<BinarySetting<bool>> forceFutureCheckpointToggle = std::make_shared<BinarySetting<bool>>
-		(
-			false,
-			[](bool in) { return true; },
-			nameof(forceFutureCheckpointToggle)
-		);
-
-	std::shared_ptr<BinarySetting<int>> forceFutureCheckpointTick = std::make_shared<BinarySetting<int>>
-		(
-			1000,
-			[](int in) { return in >= 0; },
-			nameof(forceFutureCheckpointTick)
 		);
 
 	std::shared_ptr<BinarySetting<bool>> speedhackToggle = std::make_shared<BinarySetting<bool>>
@@ -2124,7 +2109,6 @@ public:
 			injectCoreDifficultyCheck,
 		autonameCoresaves,
 		dumpCoreForcesSave,
-		forceFutureCheckpointTick,
 		invulnerabilityNPCToggle, 
 		speedhackSetting, 
 		GUIShowingFreesCursor, 
