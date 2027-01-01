@@ -14546,5 +14546,26 @@
 		</Version>
 	</VersionedEntry>
 
+	<!--limits a campaign co-op host uses to kick a client that made it halt too often or for too long. int ms, default 60000
+	scan nw "48 8d 04 52 48 8d 0d ** ** ** ** 48 8d 04 c1 48 83 c4 28 c3", the lea rcx is a table of 0x18 byte entries. co-op host uses entry 7, this is +0x8 in it-->
+	<VersionedEntry Name="haltMaxBudget" Type="MultilevelPointer::ModuleOffset">
+		<Version Version="1.3528.0.0" Game="HaloReach">
+			<Module>haloreach.dll</Module>
+			<Offsets>
+				<Offset>0xD1FFFC</Offset>
+			</Offsets>
+		</Version>
+	</VersionedEntry>
+
+	<!--float per second, default 1/6
+	same table entry as haltMaxBudget, +0x14-->
+	<VersionedEntry Name="haltCountDecay" Type="MultilevelPointer::ModuleOffset">
+		<Version Version="1.3528.0.0" Game="HaloReach">
+			<Module>haloreach.dll</Module>
+			<Offsets>
+				<Offset>0xD20008</Offset>
+			</Offsets>
+		</Version>
+	</VersionedEntry>
 	<!--#endregion FeatureSync-->
 </root>

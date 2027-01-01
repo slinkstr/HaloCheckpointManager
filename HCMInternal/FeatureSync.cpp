@@ -25,6 +25,12 @@ static constexpr double   kMinExecLeadSeconds  = 0.5; // in game time
 static constexpr uint32_t kDeliveryFraction    = 4; // the last quarter of the lead is kept for delivery to the peers
 static constexpr double   kMaxLeadSpeed        = 10; // the game cannot reach much higher speeds, and the delay would only grow
 
+// Reach's host kicks a client that made it halt too often or for too long. The allowed lag is counted in ticks and the
+// time on the sped-up clock, so at high game speed ordinary latency is enough to get a healthy client kicked.
+static constexpr int   kDefaultHaltMaxBudgetMs = 60000;
+static constexpr float kDefaultHaltCountDecay  = 1.0f / 6.0f; // per second
+static constexpr float kSpedUpHaltCountDecay   = 1000.0f;     // clears the count between two halts
+
 static constexpr uint32_t kSeqWindow           = 256;
 static constexpr size_t   kMaxChatUsers        = 64;
 static constexpr size_t   kMaxGamertagLength   = 64;
@@ -135,6 +141,8 @@ private:
 	std::shared_ptr<MultilevelPointer> chatSubmitFunction;
 	std::shared_ptr<MultilevelPointer> chatSendCheckedFunction;
 	std::shared_ptr<MultilevelPointer> chatFilterCheck;
+	std::shared_ptr<MultilevelPointer> haltMaxBudget;
+	std::shared_ptr<MultilevelPointer> haltCountDecay;
 
 	std::unique_ptr<ModuleMidHook> pumpHook;
 	std::unique_ptr<ModuleMidHook> extractHook;
@@ -173,6 +181,7 @@ private:
 	uint64_t lastStatusMs = 0;
 	uint64_t atMenuSinceMs = 0;
 	uint64_t lastMenuReplyMs = 0;
+	bool haltLimitsRaised = false;
 
 	using ChatSubmitFn = void(*)(void* mgr, uint64_t senderKey, uint32_t channel, const char* text, uint8_t flag);
 	ChatSubmitFn submitFn = nullptr;
@@ -193,6 +202,31 @@ private:
 			mbi.State == MEM_COMMIT &&
 			(mbi.Protect & (PAGE_NOACCESS | PAGE_GUARD)) == 0 &&
 			(uintptr_t)mbi.BaseAddress + mbi.RegionSize - (uintptr_t)p >= len;
+	}
+
+	// Runs every frame because Reach resets the limits whenever its module is reloaded.
+	void updateHaltLimits(double speed)
+	{
+		if (getCurrentGame() != GameState(GameState::Value::HaloReach)) { return; }
+
+		uintptr_t maxBudgetAddress, countDecayAddress;
+		if (!haltMaxBudget ->resolve(&maxBudgetAddress))  { return; }
+		if (!haltCountDecay->resolve(&countDecayAddress)) { return; }
+
+		int*   maxBudgetMs = (int*)maxBudgetAddress;
+		float* countDecay  = (float*)countDecayAddress;
+
+		bool  isSpedUp          = speed > 1.0;
+		int   wantedMaxBudgetMs = isSpedUp ? (int)(kDefaultHaltMaxBudgetMs * std::min(speed, 1000.0)) : kDefaultHaltMaxBudgetMs;
+		float wantedCountDecay  = isSpedUp ? kSpedUpHaltCountDecay : kDefaultHaltCountDecay;
+		if (*maxBudgetMs == wantedMaxBudgetMs && *countDecay == wantedCountDecay) { return; }
+
+		bool hasDefaults = *maxBudgetMs == kDefaultHaltMaxBudgetMs && *countDecay == kDefaultHaltCountDecay;
+		if (!hasDefaults && !haltLimitsRaised) { return; }
+
+		*maxBudgetMs     = wantedMaxBudgetMs;
+		*countDecay      = wantedCountDecay;
+		haltLimitsRaised = isSpedUp;
 	}
 
 	// MCC's handler for a finished online text check before a send. Silently drops the message when the
@@ -981,6 +1015,7 @@ private:
 
 		uint32_t tick = readMissionTick();
 		trackTick(tick);
+		updateHaltLimits(isSyncOn() ? getGameSpeed() : 1.0);
 		updateOtherPlayers();
 		updateCoopState();
 		turnOffTogglesOnEntry();
@@ -1120,6 +1155,8 @@ public:
 		chatSubmitFunction      = ptr->getData<std::shared_ptr<MultilevelPointer>>(nameof(chatSubmitFunction));
 		chatSendCheckedFunction = ptr->getData<std::shared_ptr<MultilevelPointer>>(nameof(chatSendCheckedFunction));
 		chatFilterCheck         = ptr->getData<std::shared_ptr<MultilevelPointer>>(nameof(chatFilterCheck));
+		haltMaxBudget           = ptr->getData<std::shared_ptr<MultilevelPointer>>(nameof(haltMaxBudget) , GameState(GameState::Value::HaloReach));
+		haltCountDecay          = ptr->getData<std::shared_ptr<MultilevelPointer>>(nameof(haltCountDecay), GameState(GameState::Value::HaloReach));
 
 		uintptr_t submitAddress;
 		if (!chatSubmitFunction->resolve(&submitAddress)) { throw HCMInitException(std::format("chat submit function unresolved: {}", MultilevelPointer::GetLastError())); }
@@ -1163,6 +1200,7 @@ public:
 		sendCheckedHook->setWantsToBeAttached(false);
 		chatFilterHook->setWantsToBeAttached(false);
 		Sleep(150); // let the drain thread and in-flight hooks finish before we unmap
+		updateHaltLimits(1.0);
 		setCoopState(false);
 		settings->coopSyncToggle->SetInputLocked(false);
 		for (const auto& [name, setting] : syncedSettings) { setting.setLocked(false); }
