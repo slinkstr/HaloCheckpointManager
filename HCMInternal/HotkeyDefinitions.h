@@ -105,15 +105,15 @@ private:
 		vsk{}),
 
 		initEventOnPressHotkey(forceCheckpoint,
-		mSettings->forceCheckpointEvent,
+		mSettings->forceCheckpointRequestEvent,
 		vsk{{ ImGuiKey_F1 }}),
 
 		initEventOnPressHotkey(forceRevert,
-		mSettings->forceRevertEvent,
+		mSettings->forceRevertRequestEvent,
 		vsk{{ ImGuiKey_F2 }}),
 
 		initEventOnPressHotkey(forceDoubleRevert,
-		mSettings->forceDoubleRevertEvent,
+		mSettings->forceDoubleRevertRequestEvent,
 		vsk{{ ImGuiKey_F3 }}),
 
 		initEventOnPressHotkey(forceCoreSave,
@@ -141,7 +141,7 @@ private:
 		vsk{}),
 
 				initEventOnPressHotkey(forceMissionRestart,
-		mSettings->forceMissionRestartEvent,
+		mSettings->forceMissionRestartRequestEvent,
 		vsk{}),
 
 		initEventOnPressHotkey(speedhack,

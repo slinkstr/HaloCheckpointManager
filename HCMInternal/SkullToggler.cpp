@@ -23,6 +23,7 @@ private:
 	// event callbacks
 	ScopedCallback<eventpp::CallbackList<void (GameState)>> updateSkullBitBoolCollectionEventCallback;
 	ScopedCallback< eventpp::CallbackList<void(const MCCState&)>> MCCStateChangedCallback;
+	ScopedCallback<SyncedCommandEvent> syncedCommandCallback;
 
 	// hotkey callbacks
 	ScopedCallback<ActionEvent> skullAngerToggleHotkeyEventCallback;
@@ -99,7 +100,7 @@ private:
 				{
 					uintptr_t skullPointer;
 					if (dataPointer->resolve(&skullPointer))
-						settings->skullBitBoolCollection.insert({ skullEnumKey, BitBoolPointer(skullPointer, dataPointer->getBitOffset()) });
+						settings->skullBitBoolCollection.insert({ skullEnumKey, SkullSwitch(BitBoolPointer(skullPointer, dataPointer->getBitOffset()), [this, skull = skullEnumKey](bool newValue) { onMenuToggle(skull, newValue); }, settings->skullLocks.at(skullEnumKey)) });
 					else
 						PLOG_ERROR << "error resolving skull pointer " << magic_enum::enum_name(skullEnumKey) << ": " << MultilevelPointer::GetLastError();
 				}
@@ -137,27 +138,53 @@ private:
 			if (skullDataPointers.contains(whichSkullToFlip) == false) return;
 			PLOG_DEBUG << "SkullTogglerImpl::onHotkeyToggle has that pointer data";
 
-			
-			onUpdateSkullBitBoolCollectionEvent(mGame);
-			lockOrThrow(settingsWeak, settings);
-
-			if (settings->skullBitBoolCollectionInUse) // wait atomic bool
-			{
-				settings->skullBitBoolCollectionInUse.wait(true);
-			}
-			ScopedAtomicBool lock(settings->skullBitBoolCollectionInUse); // lock atomic bool
-			if (settings->skullBitBoolCollection.contains(whichSkullToFlip) == false) throw HCMRuntimeException(std::format("Couldn't resolve skull pointer for {}", magic_enum::enum_name(whichSkullToFlip)));
-			auto& bitBoolPointer = settings->skullBitBoolCollection.at(whichSkullToFlip);
-
-			bool previousValue = bitBoolPointer.operator const bool();
+			bool previousValue = getSkull(whichSkullToFlip).operator const bool();
 			PLOG_DEBUG << "SkullTogglerImpl::onHotkeyToggle flipping value from " << (previousValue ? "true" : "false") << " to " << (previousValue ? "false" : "true");
-			bitBoolPointer.set(!previousValue); // flip value
+			requestSkull(whichSkullToFlip, !previousValue); // flip value
 		}
 		catch (HCMRuntimeException ex)
 		{
 			runtimeExceptions->handleMessage(ex);
 		}
 
+	}
+
+	void onMenuToggle(SkullEnum skull, bool newValue)
+	{
+		try
+		{
+			requestSkull(skull, newValue);
+		}
+		catch (HCMRuntimeException ex)
+		{
+			runtimeExceptions->handleMessage(ex);
+		}
+	}
+
+	void requestSkull(SkullEnum skull, bool newValue) // throws HCMRuntimes
+	{
+		lockOrThrow(settingsWeak, settings);
+		settings->syncedCommandRequestEvent->operator()(mGame, SyncedCommand::make(SyncedCommandType::skull, std::string(magic_enum::enum_name(skull)), newValue));
+	}
+
+	void onSyncedCommand(GameState game, const SyncedCommand& command, bool& isHandled) // throws HCMRuntimes
+	{
+		if (game != mGame) { return; }
+		if (command.type != SyncedCommandType::skull) { return; }
+		isHandled = true;
+
+		std::string name = command.getArg<std::string>(0);
+		auto skull = magic_enum::enum_cast<SkullEnum>(name);
+		if (!skull) { throw HCMRuntimeException(std::format("Unknown skull {}", name)); }
+		getSkull(*skull).set(command.getArg<bool>(1));
+	}
+
+	BitBoolPointer getSkull(SkullEnum skull) // throws HCMRuntimes
+	{
+		auto it = skullDataPointers.find(skull);
+		uintptr_t skullPointer;
+		if (it == skullDataPointers.end() || !it->second->resolve(&skullPointer)) { throw HCMRuntimeException(std::format("Couldn't resolve skull pointer for {}", magic_enum::enum_name(skull))); }
+		return BitBoolPointer(skullPointer, it->second->getBitOffset());
 	}
 
 
@@ -172,6 +199,7 @@ public:
 		runtimeExceptions(dicon.Resolve<RuntimeExceptionHandler>()),
 		settingsWeak(dicon.Resolve<SettingsStateAndEvents>()),
 		MCCStateChangedCallback(dicon.Resolve<IMCCStateHook>().lock()->getMCCStateChangedEvent(), [this](const MCCState& state) { onGameStateChange(state); }),
+		syncedCommandCallback(dicon.Resolve<SettingsStateAndEvents>().lock()->syncedCommandEvent, [this](GameState g, const SyncedCommand& command, bool& isHandled) { onSyncedCommand(g, command, isHandled); }),
 
 		// scoped callbacks for all the goddamn skull hotkeys lol
 		skullAngerToggleHotkeyEventCallback(dicon.Resolve<SettingsStateAndEvents>().lock()->skullAngerToggleHotkeyEvent, [this]() { onHotkeyToggle(SkullEnum::Anger); }),

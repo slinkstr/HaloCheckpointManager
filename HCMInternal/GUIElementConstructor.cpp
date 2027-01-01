@@ -247,15 +247,15 @@ private:
 
 				case GUIElementEnum::forceCheckpointGUI:
 					return std::optional<std::shared_ptr<IGUIElement>>(std::make_shared<GUISimpleButton<true>>
-						(game, ToolTipCollection("Forces a checkpoint, regardless of if the player is safe or not"), RebindableHotkeyEnum::forceCheckpoint, "Force Checkpoint", settings->forceCheckpointEvent));
+						(game, ToolTipCollection("Forces a checkpoint, regardless of if the player is safe or not"), RebindableHotkeyEnum::forceCheckpoint, "Force Checkpoint", settings->forceCheckpointRequestEvent, settings->forceCheckpointLocked));
 
 				case GUIElementEnum::forceRevertGUI:
 					return std::optional<std::shared_ptr<IGUIElement>>(std::make_shared<GUISimpleButton<true>>
-						(game, ToolTipCollection("Forces a revert (without having to die or go to the pause menu)"), RebindableHotkeyEnum::forceRevert, "Force Revert", settings->forceRevertEvent));
+						(game, ToolTipCollection("Forces a revert (without having to die or go to the pause menu)"), RebindableHotkeyEnum::forceRevert, "Force Revert", settings->forceRevertRequestEvent, settings->forceRevertLocked));
 
 				case GUIElementEnum::forceDoubleRevertGUI:
 					return std::optional<std::shared_ptr<IGUIElement>>(std::make_shared<GUISimpleButton<true>>
-						(game, ToolTipCollection("Reverts you back to the checkpoint BEFORE the last checkpoint you got"), RebindableHotkeyEnum::forceDoubleRevert, "Force Double Revert", settings->forceDoubleRevertEvent));
+						(game, ToolTipCollection("Reverts you back to the checkpoint BEFORE the last checkpoint you got"), RebindableHotkeyEnum::forceDoubleRevert, "Force Double Revert", settings->forceDoubleRevertRequestEvent, settings->forceDoubleRevertLocked));
 
 				case GUIElementEnum::forceCoreSaveGUI:
 					return std::optional<std::shared_ptr<IGUIElement>>(std::make_shared<GUISimpleButton<true>>
@@ -398,7 +398,7 @@ private:
 
 				case GUIElementEnum::forceMissionRestartGUI:
 					return std::optional<std::shared_ptr<IGUIElement>>(std::make_shared<GUISimpleButton<true>>
-						(game, ToolTipCollection("Forces the mission to restart, same as doing it from the pause menu"), RebindableHotkeyEnum::forceMissionRestart, "Force Mission Restart", settings->forceMissionRestartEvent));
+						(game, ToolTipCollection("Forces the mission to restart, same as doing it from the pause menu"), RebindableHotkeyEnum::forceMissionRestart, "Force Mission Restart", settings->forceMissionRestartRequestEvent, settings->forceMissionRestartLocked));
 
 
 			case GUIElementEnum::cheatsHeadingGUI:
@@ -471,7 +471,7 @@ private:
 
 				case GUIElementEnum::forceTeleportGUI:
 					return std::optional<std::shared_ptr<IGUIElement>>(std::make_shared<GUISimpleButton<true>>
-						(game, ToolTipCollection("Teleports an objects physical position"), RebindableHotkeyEnum::forceTeleport, "Force Teleport", settings->forceTeleportEvent));
+						(game, ToolTipCollection("Teleports an objects physical position"), RebindableHotkeyEnum::forceTeleport, "Force Teleport", settings->forceTeleportEvent, settings->forceTeleportLocked));
 
 				case GUIElementEnum::forceTeleportSettingsSubheading:
 					return std::optional<std::shared_ptr<IGUIElement>>(std::make_shared<GUISubHeading<false>>
@@ -552,7 +552,7 @@ private:
 
 				case GUIElementEnum::forceLaunchGUI:
 					return std::optional<std::shared_ptr<IGUIElement>>(std::make_shared<GUISimpleButton<true>>
-						(game, ToolTipCollection("Boosts an objects velocity"), RebindableHotkeyEnum::forceLaunch, "Force Launch", settings->forceLaunchEvent));
+						(game, ToolTipCollection("Boosts an objects velocity"), RebindableHotkeyEnum::forceLaunch, "Force Launch", settings->forceLaunchEvent, settings->forceLaunchLocked));
 
 				case GUIElementEnum::forceLaunchSettingsSubheading:
 					return std::optional<std::shared_ptr<IGUIElement>>(std::make_shared<GUISubHeading<false>>
@@ -618,7 +618,7 @@ private:
 						(game, ToolTipCollection("Loads a different part of the map by index"), RebindableHotkeyEnum::switchBSP,
 							((game.operator GameState::Value() == GameState::Value::Halo1 || game.operator GameState::Value() == GameState::Value::Halo2) ? "Switch BSP to" : "Switch Zone Set to"),
 							"Index",
-							settings->switchBSPIndex, settings->switchBSPEvent));
+							settings->switchBSPIndex, settings->switchBSPEvent, settings->switchBSPLocked));
 
 				case GUIElementEnum::switchBSPSetGUI:
 					return std::optional<std::shared_ptr<IGUIElement>>(std::make_shared<GUISubHeading<false>>
@@ -635,7 +635,7 @@ private:
 						(game, ToolTipCollection("Loads a set of BSPs by binary index"), RebindableHotkeyEnum::switchBSPSet,
 							 "Switch BSP Binary Set",
 							"Set",
-							settings->switchBSPSetLoadSet, settings->switchBSPSetLoadSetEvent));
+							settings->switchBSPSetLoadSet, settings->switchBSPSetLoadSetEvent, settings->switchBSPLocked));
 
 				case GUIElementEnum::switchBSPSetFillCurrent:
 					return std::optional<std::shared_ptr<IGUIElement>>(std::make_shared<GUISimpleButton<false>>
@@ -648,14 +648,14 @@ private:
 						(game, ToolTipCollection("Loads a BSP by index"), std::nullopt,
 							"Load BSP index",
 							"Index",
-							settings->switchBSPSetLoadIndex, settings->switchBSPLoadIndexEvent));
+							settings->switchBSPSetLoadIndex, settings->switchBSPLoadIndexEvent, settings->switchBSPLocked));
 
 				case GUIElementEnum::switchBSPSetUnloadIndex:
 					return std::optional<std::shared_ptr<IGUIElement>>(std::make_shared<GUIButtonAndInt<false>>
 						(game, ToolTipCollection("Unloads a BSP by index"), std::nullopt,
 							"Unload BSP index",
 							"Index",
-							settings->switchBSPSetUnloadIndex, settings->switchBSPUnloadIndexEvent));
+							settings->switchBSPSetUnloadIndex, settings->switchBSPUnloadIndexEvent, settings->switchBSPLocked));
 
 
 				case GUIElementEnum::setPlayerHealthSubheadingGUI:
@@ -671,7 +671,7 @@ private:
 					return std::optional<std::shared_ptr<IGUIElement>>(std::make_shared<GUISimpleButton<true>>
 						(game, ToolTipCollection("Directly set the players health and shields"), RebindableHotkeyEnum::setPlayerHealth,
 							"Set Player Health",
-							settings->setPlayerHealthEvent));
+							settings->setPlayerHealthEvent, settings->setPlayerHealthLocked));
 
 				case GUIElementEnum::setPlayerHealthValueGUI:
 					return std::optional<std::shared_ptr<IGUIElement>>(std::make_shared<GUIVec2<true, false, 3>>
@@ -1718,7 +1718,7 @@ private:
 
 					case GUIElementEnum::freeCameraTeleportToCamera:
 						return std::optional<std::shared_ptr<IGUIElement>>(std::make_shared<GUISimpleButton<true>>
-							(game, ToolTipCollection("Teleports the player to the cameras position"), RebindableHotkeyEnum::freeCameraTeleportToCameraHotkey, "Teleport to Camera", settings->freeCameraTeleportToCameraEvent));
+							(game, ToolTipCollection("Teleports the player to the cameras position"), RebindableHotkeyEnum::freeCameraTeleportToCameraHotkey, "Teleport to Camera", settings->freeCameraTeleportToCameraEvent, settings->forceTeleportLocked));
 
 
 						case GUIElementEnum::freeCameraTeleportToCameraSlightlyBehind:

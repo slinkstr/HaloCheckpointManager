@@ -136,10 +136,12 @@ public:
 
 					// render checkbox
 					bool tempSkullValue = bitBoolPointer.operator const bool();
+					ImGui::BeginDisabled(bitBoolPointer.isLocked());
 					if (ImGui::Checkbox(renderInfo.displayName.c_str(), &tempSkullValue)) // TODO: replace enum_name with display name via map
 					{
 						bitBoolPointer.set(tempSkullValue);
 					}
+					ImGui::EndDisabled();
 
 					// render tooltip
 					if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))

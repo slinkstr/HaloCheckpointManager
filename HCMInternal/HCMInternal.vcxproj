@@ -347,6 +347,8 @@
     <ClInclude Include="SettingsEnums.h" />
     <ClInclude Include="ShieldInputPrinter.h" />
     <ClInclude Include="SkullEnum.h" />
+    <ClInclude Include="SkullSwitch.h" />
+    <ClInclude Include="SyncedCommand.h" />
     <ClInclude Include="SkullToggler.h" />
     <ClInclude Include="SliderParam.h" />
     <ClInclude Include="SoftCeilingData.h" />
@@ -383,6 +385,7 @@
     <ClInclude Include="DisableScreenEffects.h" />
     <ClInclude Include="EditPlayerViewAngle.h" />
     <ClInclude Include="ForceFutureCheckpoint.h" />
+    <ClInclude Include="FeatureSync.h" />
     <ClInclude Include="GetCurrentBSP.h" />
     <ClInclude Include="GetCurrentRNG.h" />
     <ClInclude Include="GUIComboEnumWithChildren.h" />
@@ -677,6 +680,7 @@
     <ClCompile Include="DisableScreenEffects.cpp" />
     <ClCompile Include="EditPlayerViewAngle.cpp" />
     <ClCompile Include="ForceFutureCheckpoint.cpp" />
+    <ClCompile Include="FeatureSync.cpp" />
     <ClCompile Include="GetCurrentBSP.cpp" />
     <ClCompile Include="GetCurrentRNG.cpp" />
     <ClCompile Include="HideHUD.cpp" />

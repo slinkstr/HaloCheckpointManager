@@ -16,6 +16,7 @@ private:
 
 	//event callbacks
 	ScopedCallback<ActionEvent> SetPlayerHealthSetCallback;
+	ScopedCallback<SyncedCommandEvent> syncedCommandCallback;
 
 	// injected services
 	std::weak_ptr<IMessagesGUI> messagesGUIWeak;
@@ -34,7 +35,6 @@ private:
 			if (mccStateHook->isGameCurrentlyPlaying(mImplGame) == false) return;
 
 
-			lockOrThrow(getObjectHealthWeak, getObjectHealth);
 			lockOrThrow(getPlayerDatumWeak, getPlayerDatum);
 			lockOrThrow(settingsWeak, settings);
 
@@ -42,23 +42,35 @@ private:
 
 			if (playerDatum.isNull()) throw HCMRuntimeException("Null player datum!");
 
-			// get mutable pointer to player health/shields
-			auto* playerHealth = getObjectHealth->getObjectHealthMutable(playerDatum);
-			auto* playerShields = getObjectHealth->getObjectShieldsMutable(playerDatum);
-
-			// write the new value 
-			playerHealth->value = settings->setPlayerHealthVec2->GetValue().x;
-			playerShields->value = settings->setPlayerHealthVec2->GetValue().y;
-
-
-			lockOrThrow(messagesGUIWeak, messagesGUI);
-			messagesGUI->addMessage(std::format("Setting player health/shields: {}", vec2ToString(settings->setPlayerHealthVec2->GetValue())));
-
+			SimpleMath::Vector2 newValue = settings->setPlayerHealthVec2->GetValue();
+			settings->syncedCommandRequestEvent->operator()(mImplGame, SyncedCommand::make(SyncedCommandType::health, playerDatum, newValue.x, newValue.y));
 		}
 		catch (HCMRuntimeException ex)
 		{
 			runtimeExceptions->handleMessage(ex);
 		}
+	}
+
+	void onSyncedCommand(GameState game, const SyncedCommand& command, bool& isHandled) // throws HCMRuntimes
+	{
+		if (game != mImplGame) { return; }
+		if (command.type != SyncedCommandType::health) { return; }
+		isHandled = true;
+
+		Datum playerDatum = command.getArg<Datum>(0);
+		SimpleMath::Vector2 newValue{ command.getArg<float>(1), command.getArg<float>(2) };
+
+		// get mutable pointer to player health/shields
+		lockOrThrow(getObjectHealthWeak, getObjectHealth);
+		auto* playerHealth = getObjectHealth->getObjectHealthMutable(playerDatum);
+		auto* playerShields = getObjectHealth->getObjectShieldsMutable(playerDatum);
+
+		// write the new value
+		playerHealth->value = newValue.x;
+		playerShields->value = newValue.y;
+
+		lockOrThrow(messagesGUIWeak, messagesGUI);
+		messagesGUI->addMessage(std::format("Setting player health/shields: {}", vec2ToString(newValue)));
 	}
 
 
@@ -71,6 +83,7 @@ public:
 		settingsWeak(dicon.Resolve<SettingsStateAndEvents>()),
 		mccStateHookWeak(dicon.Resolve<IMCCStateHook>()),
 		SetPlayerHealthSetCallback(dicon.Resolve<SettingsStateAndEvents>().lock()->setPlayerHealthEvent, [this]() {onSetPlayerHealth(); }),
+		syncedCommandCallback(dicon.Resolve<SettingsStateAndEvents>().lock()->syncedCommandEvent, [this](GameState g, const SyncedCommand& command, bool& isHandled) { onSyncedCommand(g, command, isHandled); }),
 		getObjectHealthWeak(resolveDependentCheat(GetObjectHealth)),
 		getPlayerDatumWeak(resolveDependentCheat(GetPlayerDatum))
 	{

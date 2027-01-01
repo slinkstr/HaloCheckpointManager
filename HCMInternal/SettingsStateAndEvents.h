@@ -5,7 +5,8 @@
 #include "GUIServiceInfo.h"
 #include "WaypointList.h"
 #include "SkullEnum.h"
-#include "BitBoolPointer.h"
+#include "SkullSwitch.h"
+#include "SyncedCommand.h"
 #include "SettingsEnums.h"
 #include "SubpixelID.h"
 #include "ViewAngleLineList.h"
@@ -71,6 +72,29 @@ public:
 	std::shared_ptr<ActionEvent> forceCheckpointEvent = std::make_shared<ActionEvent>();
 	std::shared_ptr<ActionEvent> forceRevertEvent = std::make_shared<ActionEvent>();
 	std::shared_ptr<ActionEvent> forceDoubleRevertEvent = std::make_shared<ActionEvent>();
+	// fired by the GUI and hotkeys; FeatureSync routes them to the events above
+	std::shared_ptr<ActionEvent> forceCheckpointRequestEvent = std::make_shared<ActionEvent>();
+	std::shared_ptr<ActionEvent> forceRevertRequestEvent = std::make_shared<ActionEvent>();
+	std::shared_ptr<ActionEvent> forceDoubleRevertRequestEvent = std::make_shared<ActionEvent>();
+	std::shared_ptr<ActionEvent> forceMissionRestartRequestEvent = std::make_shared<ActionEvent>();
+	// fired by cheats; FeatureSync routes the first to the second
+	std::shared_ptr<SyncedCommandRequestEvent> syncedCommandRequestEvent = std::make_shared<SyncedCommandRequestEvent>();
+	std::shared_ptr<SyncedCommandEvent>        syncedCommandEvent        = std::make_shared<SyncedCommandEvent>();
+	// true while FeatureSync cannot accept the matching request
+	std::shared_ptr<std::atomic<bool>> forceCheckpointLocked     = std::make_shared<std::atomic<bool>>(false);
+	std::shared_ptr<std::atomic<bool>> forceRevertLocked         = std::make_shared<std::atomic<bool>>(false);
+	std::shared_ptr<std::atomic<bool>> forceDoubleRevertLocked   = std::make_shared<std::atomic<bool>>(false);
+	std::shared_ptr<std::atomic<bool>> forceMissionRestartLocked = std::make_shared<std::atomic<bool>>(false);
+	std::shared_ptr<std::atomic<bool>> forceTeleportLocked       = std::make_shared<std::atomic<bool>>(false);
+	std::shared_ptr<std::atomic<bool>> forceLaunchLocked         = std::make_shared<std::atomic<bool>>(false);
+	std::shared_ptr<std::atomic<bool>> setPlayerHealthLocked     = std::make_shared<std::atomic<bool>>(false);
+	std::shared_ptr<std::atomic<bool>> switchBSPLocked           = std::make_shared<std::atomic<bool>>(false);
+	const std::map<SkullEnum, std::shared_ptr<std::atomic<bool>>> skullLocks = []
+		{
+			std::map<SkullEnum, std::shared_ptr<std::atomic<bool>>> locks;
+			for (SkullEnum skull : magic_enum::enum_values<SkullEnum>()) { locks[skull] = std::make_shared<std::atomic<bool>>(false); }
+			return locks;
+		}();
 	std::shared_ptr<ActionEvent> forceCoreSaveEvent = std::make_shared<ActionEvent>();
 	std::shared_ptr<ActionEvent> forceCoreLoadEvent = std::make_shared<ActionEvent>();
 	std::shared_ptr<ActionEvent> injectCheckpointEvent = std::make_shared<ActionEvent>();
@@ -141,7 +165,7 @@ public:
 
 	// skulls
 	std::shared_ptr<eventpp::CallbackList<void(GameState)>> updateSkullBitBoolCollectionEvent = std::make_shared<eventpp::CallbackList<void(GameState)>>(); // called by GUI to tell SkullToggler to update pointer data
-	std::map<SkullEnum, BitBoolPointer> skullBitBoolCollection; // pointer data is cached and updated on MCC gamestate change
+	std::map<SkullEnum, SkullSwitch> skullBitBoolCollection; // pointer data is cached and updated on MCC gamestate change
 	std::atomic_bool skullBitBoolCollectionInUse = false; // locked while cache is being updated or in use by gui
 
 

@@ -22,6 +22,7 @@ private:
 
 	//callbacks
 	ScopedCallback<ActionEvent> mForceLaunchEventCallback;
+	ScopedCallback<SyncedCommandEvent> syncedCommandCallback;
 
 
 	// injected services
@@ -59,6 +60,7 @@ private:
 				datumToLaunch = settings->forceLaunchCustomObject->GetValue();
 			}
 			PLOG_INFO << "Launching object with datum: " << datumToLaunch;
+			if (datumToLaunch.isNull()) { throw HCMRuntimeException("Null object datum!"); }
 
 
 			// test for manual vs relative settings being in an invalid state (neither enabled or both enabled)
@@ -77,11 +79,11 @@ private:
 
 			if (settings->forceLaunchManual->GetValue())
 			{
-				LaunchObjectAbsolute(settings->forceLaunchAbsoluteVec3->GetValue(), datumToLaunch);
+				settings->syncedCommandRequestEvent->operator()(mGame, SyncedCommand::make(SyncedCommandType::launch, datumToLaunch, settings->forceLaunchAbsoluteVec3->GetValue()));
 			}
 			else
 			{
-				LaunchObjectRelativeToPlayer(settings->forceLaunchRelativeVec3->GetValue(), datumToLaunch);
+				requestLaunchRelativeToPlayer(settings->forceLaunchRelativeVec3->GetValue(), datumToLaunch);
 			}
 			
 
@@ -94,6 +96,21 @@ private:
 
 	}
 
+	void onSyncedCommand(GameState game, const SyncedCommand& command, bool& isHandled) // throws HCMRuntimes
+	{
+		if (game != mGame) { return; }
+		bool isAdded = command.type == SyncedCommandType::launchBy;
+		if (command.type != SyncedCommandType::launch && !isAdded) { return; }
+		isHandled = true;
+
+		SimpleMath::Vector3 velocity = command.getVector3(1);
+		lockOrThrow(getObjectPhysicsWeak, getObjectPhysics);
+		auto* currentVelocityMutable = getObjectPhysics->getObjectVelocityMutable(command.getArg<Datum>(0));
+		*currentVelocityMutable = isAdded ? *currentVelocityMutable + velocity : velocity;
+
+		lockOrThrow(messagesGUIWeak, messagesGUI);
+		messagesGUI->addMessage(std::format("Launching with {}velocity {:.2f}, {:.2f}, {:.2f}", isAdded ? "added " : "", velocity.x, velocity.y, velocity.z));
+	}
 
 
 public:
@@ -101,6 +118,7 @@ public:
 		: mGame(game),
 		settingsWeak(dicon.Resolve<SettingsStateAndEvents>()),
 		mForceLaunchEventCallback(dicon.Resolve<SettingsStateAndEvents>().lock()->forceLaunchEvent, [this]() {onForceLaunchEvent(); }),
+		syncedCommandCallback(dicon.Resolve<SettingsStateAndEvents>().lock()->syncedCommandEvent, [this](GameState g, const SyncedCommand& command, bool& isHandled) { onSyncedCommand(g, command, isHandled); }),
 		mccStateHookWeak(dicon.Resolve<IMCCStateHook>()),
 		messagesGUIWeak(dicon.Resolve<IMessagesGUI>()),
 		runtimeExceptions(dicon.Resolve<RuntimeExceptionHandler>()),
@@ -128,8 +146,7 @@ public:
 		//}
 	}
 
-	void LaunchObjectAbsolute(SimpleMath::Vector3 coords, Datum datumToLaunch); // throws HCMRuntimes
-	void LaunchObjectRelativeToPlayer(SimpleMath::Vector3 coords, Datum datumToLaunch); // throws HCMRuntimes
+	void requestLaunchRelativeToPlayer(SimpleMath::Vector3 coords, Datum datumToLaunch); // throws HCMRuntimes
 };
 
 
@@ -145,30 +162,7 @@ ForceLaunch::~ForceLaunch() = default;
 
 
 
-void ForceLaunchSimple::LaunchObjectAbsolute(SimpleMath::Vector3 coords, Datum datumToLaunch) // throws HCMRuntimes
-{
-
-	lockOrThrow(getObjectPhysicsWeak, getObjectPhysics);
-	auto* currentVelocityMutable = getObjectPhysics->getObjectVelocityMutable(datumToLaunch);
-
-	*currentVelocityMutable = coords;
-
-	//if (unfreezeObjectPhysicsWeak.has_value())
-	//{
-	//	lockOrThrow(unfreezeObjectPhysicsWeak.value(), unfreezeObjectPhysics);
-	//	unfreezeObjectPhysics->unfreezeObjectPhysics(playerDatum);
-	//}
-	//else
-	//{
-	//	PLOG_ERROR << "unfreezeObjectPhysics service failed, cannot unfreeze physics";
-	//}
-
-	lockOrThrow(messagesGUIWeak, messagesGUI);
-	messagesGUI->addMessage(std::format("Launching with velocity {:.2f}, {:.2f}, {:.2f}", coords.x, coords.y, coords.z));
-}
-
-
-void ForceLaunchSimple::LaunchObjectRelativeToPlayer(SimpleMath::Vector3 coords, Datum datumToLaunch) // throws HCMRuntimes
+void ForceLaunchSimple::requestLaunchRelativeToPlayer(SimpleMath::Vector3 coords, Datum datumToLaunch) // throws HCMRuntimes
 {
 	lockOrThrow(settingsWeak, settings);
 	if (!getPlayerViewAngleWeak.has_value()) throw HCMRuntimeException("could not resolve getPlayerViewAngleWeak");
@@ -177,11 +171,7 @@ void ForceLaunchSimple::LaunchObjectRelativeToPlayer(SimpleMath::Vector3 coords,
 
 	auto playerViewAngle = getPlayerViewAngle->getPlayerViewAngle();
 
-
-	lockOrThrow(getObjectPhysicsWeak, getObjectPhysics);
-	auto* currentVelocityMutable = getObjectPhysics->getObjectVelocityMutable(datumToLaunch);
-
-	// now let's do some math to figure out what the new velocity should be
+	// now let's do some math to figure out what the added velocity should be
 	SimpleMath::Vector3 normalisedLookDirForward =
 	{
 		std::cos(playerViewAngle.y) * std::cos(playerViewAngle.x),
@@ -211,23 +201,9 @@ void ForceLaunchSimple::LaunchObjectRelativeToPlayer(SimpleMath::Vector3 coords,
 
 	normalisedLookDirUp.Normalize();
 
-	*currentVelocityMutable = *currentVelocityMutable
-		+ (normalisedLookDirForward * coords.x) // forward component of user input 
+	SimpleMath::Vector3 addedVelocity = (normalisedLookDirForward * coords.x) // forward component of user input
 		+ (normalisedLookDirRight * coords.y) // right component of user input
-		+ (normalisedLookDirUp * coords.z) // up component of user input
-		;
+		+ (normalisedLookDirUp * coords.z); // up component of user input
 
-	//if (unfreezeObjectPhysicsWeak.has_value())
-	//{
-	//	lockOrThrow(unfreezeObjectPhysicsWeak.value(), unfreezeObjectPhysics);
-	//	unfreezeObjectPhysics->unfreezeObjectPhysics(playerDatum);
-	//}
-	//else
-	//{
-	//	PLOG_ERROR << "unfreezeObjectPhysics service failed, cannot unfreeze physics";
-	//}
-
-	lockOrThrow(messagesGUIWeak, messagesGUI);
-	messagesGUI->addMessage(std::format("Launching with velocity {:.2f}, {:.2f}, {:.2f}", coords.x, coords.y, coords.z));
-
+	settings->syncedCommandRequestEvent->operator()(mGame, SyncedCommand::make(SyncedCommandType::launchBy, datumToLaunch, addedVelocity));
 }

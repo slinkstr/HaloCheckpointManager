@@ -151,6 +151,15 @@
     <ClInclude Include="MultilevelPointer.h">
       <Filter>Classes</Filter>
     </ClInclude>
+    <ClInclude Include="FeatureSync.h">
+      <Filter>Services</Filter>
+    </ClInclude>
+    <ClInclude Include="SyncedCommand.h">
+      <Filter>Services</Filter>
+    </ClInclude>
+    <ClInclude Include="SkullSwitch.h">
+      <Filter>Classes</Filter>
+    </ClInclude>
     <ClInclude Include="ModuleCache.h">
       <Filter>Services</Filter>
     </ClInclude>
@@ -1127,6 +1136,9 @@
     </ClCompile>
     <ClCompile Include="MultilevelPointer.cpp">
       <Filter>Classes</Filter>
+    </ClCompile>
+    <ClCompile Include="FeatureSync.cpp">
+      <Filter>Services</Filter>
     </ClCompile>
     <ClCompile Include="ModuleCache.cpp">
       <Filter>Services</Filter>

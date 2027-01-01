@@ -24,6 +24,7 @@ private:
 	ScopedCallback<ActionEvent> switchBSPLoadIndexEventCallback;
 	ScopedCallback<ActionEvent> switchBSPUnloadIndexEventCallback;
 	ScopedCallback<ActionEvent> switchBSPSetFillCurrentCallback;
+	ScopedCallback<SyncedCommandEvent> syncedCommandCallback;
 
 
 	// injected services
@@ -41,8 +42,7 @@ private:
 			if (mccStateHook->isGameCurrentlyPlaying(mGame) == false) return;
 
 			lockOrThrow(settingsWeak, settings);
-			BSPSet bspSet = BSPSet(settings->switchBSPSetLoadSet->GetValue());
-			LoadBSPSet(bspSet);
+			settings->syncedCommandRequestEvent->operator()(mGame, SyncedCommand::make(SyncedCommandType::bspSet, settings->switchBSPSetLoadSet->GetValue()));
 		}
 		catch (HCMRuntimeException ex)
 		{
@@ -58,9 +58,7 @@ private:
 			if (mccStateHook->isGameCurrentlyPlaying(mGame) == false) return;
 
 			lockOrThrow(settingsWeak, settings);
-			auto bspIndex = settings->switchBSPSetLoadIndex->GetValue();
-
-			LoadBSPByIndex(bspIndex);
+			settings->syncedCommandRequestEvent->operator()(mGame, SyncedCommand::make(SyncedCommandType::bspLoad, settings->switchBSPSetLoadIndex->GetValue()));
 		}
 		catch (HCMRuntimeException ex)
 		{
@@ -76,13 +74,23 @@ private:
 			if (mccStateHook->isGameCurrentlyPlaying(mGame) == false) return;
 
 			lockOrThrow(settingsWeak, settings);
-			auto bspIndex = settings->switchBSPSetUnloadIndex->GetValue();
-
-			UnloadBSPByIndex(bspIndex);
+			settings->syncedCommandRequestEvent->operator()(mGame, SyncedCommand::make(SyncedCommandType::bspUnload, settings->switchBSPSetUnloadIndex->GetValue()));
 		}
 		catch (HCMRuntimeException ex)
 		{
 			runtimeExceptions->handleMessage(ex);
+		}
+	}
+
+	void onSyncedCommand(GameState game, const SyncedCommand& command, bool& isHandled) // throws HCMRuntimes
+	{
+		if (game != mGame) { return; }
+		switch (command.type)
+		{
+		case SyncedCommandType::bspSet:    isHandled = true; LoadBSPSet(BSPSet(command.getArg<int>(0))); return;
+		case SyncedCommandType::bspLoad:   isHandled = true; LoadBSPByIndex(command.getArg<int>(0));     return;
+		case SyncedCommandType::bspUnload: isHandled = true; UnloadBSPByIndex(command.getArg<int>(0));   return;
+		default:                           return;
 		}
 	}
 
@@ -120,7 +128,8 @@ public:
 		switchBSPSetLoadSetEventCallback(dicon.Resolve<SettingsStateAndEvents>().lock()->switchBSPSetLoadSetEvent, [this]() {onSwitchBSPSetLoadSetEvent(); }),
 		switchBSPLoadIndexEventCallback(dicon.Resolve<SettingsStateAndEvents>().lock()->switchBSPLoadIndexEvent, [this]() {onSwitchBSPLoadIndexEvent(); }),
 		switchBSPUnloadIndexEventCallback(dicon.Resolve<SettingsStateAndEvents>().lock()->switchBSPUnloadIndexEvent, [this]() {onSwitchBSPUnloadIndexEvent(); }),
-		switchBSPSetFillCurrentCallback(dicon.Resolve<SettingsStateAndEvents>().lock()->switchBSPSetFillCurrent, [this]() {onSwitchBSPSetFillCurrent(); })
+		switchBSPSetFillCurrentCallback(dicon.Resolve<SettingsStateAndEvents>().lock()->switchBSPSetFillCurrent, [this]() {onSwitchBSPSetFillCurrent(); }),
+		syncedCommandCallback(dicon.Resolve<SettingsStateAndEvents>().lock()->syncedCommandEvent, [this](GameState g, const SyncedCommand& command, bool& isHandled) { onSyncedCommand(g, command, isHandled); })
 	{
 		auto ptr = dicon.Resolve<PointerDataStore>().lock();
 		currentBSPSet = ptr->getData<std::shared_ptr<MultilevelPointer>>(nameof(currentBSPSet), game);

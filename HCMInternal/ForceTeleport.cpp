@@ -23,6 +23,7 @@ private:
 
 	//callbacks
 	ScopedCallback<ActionEvent> mForceTeleportEventCallback;
+	ScopedCallback<SyncedCommandEvent> syncedCommandCallback;
 	ScopedCallback<ActionEvent> forceTeleportAbsoluteFillCurrentCallback;
 	ScopedCallback<ActionEvent> forceTeleportAbsoluteCopyCallback;
 	ScopedCallback<ActionEvent> forceTeleportAbsolutePasteCallback;
@@ -79,11 +80,11 @@ private:
 
 			if (settings->forceTeleportManual->GetValue())
 			{
-				teleportObjectToAbsolute(settings->forceTeleportAbsoluteVec3->GetValue(), datumToTeleport);
+				requestTeleportToAbsolute(settings->forceTeleportAbsoluteVec3->GetValue(), datumToTeleport);
 			}
-			else 
+			else
 			{
-				teleportObjectRelativeToPlayer(settings->forceTeleportRelativeVec3->GetValue(), datumToTeleport);
+				requestTeleportRelativeToPlayer(settings->forceTeleportRelativeVec3->GetValue(), datumToTeleport);
 			}
 
 		}
@@ -162,14 +163,35 @@ private:
 			runtimeExceptions->handleMessage(ex);
 		}
 	}
-	void teleportObjectToAbsolute(SimpleMath::Vector3 coords, Datum entityToTeleport); // throws HCMRuntimes
-	void teleportObjectRelativeToPlayer(SimpleMath::Vector3 coords, Datum entityToTeleport); // throws HCMRuntimes
+
+	void onSyncedCommand(GameState game, const SyncedCommand& command, bool& isHandled) // throws HCMRuntimes
+	{
+		if (game != mGame) { return; }
+		if (command.type == SyncedCommandType::teleport)
+		{
+			isHandled = true;
+			teleportObject(command.getArg<Datum>(0), command.getVector3(1));
+			return;
+		}
+		if (command.type == SyncedCommandType::teleportBy)
+		{
+			isHandled = true;
+			lockOrThrow(getObjectPhysicsWeak, getObjectPhysics);
+			SimpleMath::Vector3 playersCurrentPosition = *getObjectPhysics->getObjectPosition(command.getArg<Datum>(1));
+			teleportObject(command.getArg<Datum>(0), playersCurrentPosition + command.getVector3(2));
+		}
+	}
+
+	void requestTeleportToAbsolute(SimpleMath::Vector3 coords, Datum entityToTeleport); // throws HCMRuntimes
+	void requestTeleportRelativeToPlayer(SimpleMath::Vector3 coords, Datum entityToTeleport); // throws HCMRuntimes
+	void teleportObject(Datum entityToTeleport, SimpleMath::Vector3 newPosition); // throws HCMRuntimes
 
 public:
 	ForceTeleportSimple(GameState game, IDIContainer& dicon)
 		: mGame(game),
 		settingsWeak(dicon.Resolve<SettingsStateAndEvents>()),
 		mForceTeleportEventCallback(dicon.Resolve<SettingsStateAndEvents>().lock()->forceTeleportEvent, [this]() {onForceTeleportEvent(); }),
+		syncedCommandCallback(dicon.Resolve<SettingsStateAndEvents>().lock()->syncedCommandEvent, [this](GameState g, const SyncedCommand& command, bool& isHandled) { onSyncedCommand(g, command, isHandled); }),
 		mccStateHookWeak(dicon.Resolve<IMCCStateHook>()),
 		messagesGUIWeak(dicon.Resolve<IMessagesGUI>()),
 		runtimeExceptions(dicon.Resolve<RuntimeExceptionHandler>()),
@@ -199,11 +221,11 @@ public:
 		lockOrThrow(getPlayerDatumWeak, getPlayerDatum);
 		auto playerDatum = getPlayerDatum->getPlayerDatum();
 		if (playerDatum.isNull()) throw HCMRuntimeException("Null player datum!");
-		teleportObjectToAbsolute(position, playerDatum);
+		requestTeleportToAbsolute(position, playerDatum);
 	}
 	virtual void teleportEntityTo(SimpleMath::Vector3 position, Datum entityDatum) override
 	{
-		teleportObjectToAbsolute(position, entityDatum);
+		requestTeleportToAbsolute(position, entityDatum);
 	}
 };
 
@@ -220,17 +242,22 @@ ForceTeleport::~ForceTeleport() = default;
 
 
 
-void ForceTeleportSimple::teleportObjectToAbsolute(SimpleMath::Vector3 coords, Datum entityToTeleport) // throws HCMRuntimes
+void ForceTeleportSimple::requestTeleportToAbsolute(SimpleMath::Vector3 coords, Datum entityToTeleport) // throws HCMRuntimes
 {
+	if (entityToTeleport.isNull()) { throw HCMRuntimeException("Null object datum!"); }
+
 	lockOrThrow(settingsWeak, settings);
+	settings->syncedCommandRequestEvent->operator()(mGame, SyncedCommand::make(SyncedCommandType::teleport, entityToTeleport, coords));
+}
 
 
-
+void ForceTeleportSimple::teleportObject(Datum entityToTeleport, SimpleMath::Vector3 newPosition) // throws HCMRuntimes
+{
 	lockOrThrow(getObjectPhysicsWeak, getObjectPhysics);
 	auto currentPositionMutableAndVisual = getObjectPhysics->getObjectPositionMutableAndVisual(entityToTeleport);
 
-	*currentPositionMutableAndVisual.first = coords;
-	*currentPositionMutableAndVisual.second = coords;
+	*currentPositionMutableAndVisual.first = newPosition;
+	*currentPositionMutableAndVisual.second = newPosition;
 
 	//if (unfreezeObjectPhysicsWeak.has_value())
 	//{
@@ -244,11 +271,11 @@ void ForceTeleportSimple::teleportObjectToAbsolute(SimpleMath::Vector3 coords, D
 
 
 	lockOrThrow(messagesGUIWeak, messagesGUI);
-	messagesGUI->addMessage(std::format("Teleporting to {:.2f}, {:.2f}, {:.2f}", currentPositionMutableAndVisual.first->x, currentPositionMutableAndVisual.first->y, currentPositionMutableAndVisual.first->z));
+	messagesGUI->addMessage(std::format("Teleporting to {:.2f}, {:.2f}, {:.2f}", newPosition.x, newPosition.y, newPosition.z));
 }
 
 
-void ForceTeleportSimple::teleportObjectRelativeToPlayer(SimpleMath::Vector3 coords, Datum entityToTeleport) // throws HCMRuntimes
+void ForceTeleportSimple::requestTeleportRelativeToPlayer(SimpleMath::Vector3 coords, Datum entityToTeleport) // throws HCMRuntimes
 {
 	lockOrThrow(settingsWeak, settings);
 	if (!getPlayerViewAngleWeak.has_value()) throw HCMRuntimeException("could not resolve getPlayerViewAngleWeak");
@@ -260,13 +287,10 @@ void ForceTeleportSimple::teleportObjectRelativeToPlayer(SimpleMath::Vector3 coo
 
 	lockOrThrow(getPlayerDatumWeak, getPlayerDatum);
 	Datum playerDatum = getPlayerDatum->getPlayerDatum();
+	if (playerDatum.isNull()) { throw HCMRuntimeException("Null player datum!"); }
+	if (entityToTeleport.isNull()) { throw HCMRuntimeException("Null object datum!"); }
 
-
-	// teleport relative to players position, even if we're teleporting an object other than the player
-	lockOrThrow(getObjectPhysicsWeak, getObjectPhysics);
-	auto const playersCurrentPosition= getObjectPhysics->getObjectPosition(playerDatum);
-
-	// now let's do some math to figure out what the new position should be
+	// now let's do some math to figure out what the offset from the player should be
 	SimpleMath::Vector3 normalisedLookDirForward =
 	{
 		std::cos(playerViewAngle.y) * std::cos(playerViewAngle.x),
@@ -297,29 +321,12 @@ void ForceTeleportSimple::teleportObjectRelativeToPlayer(SimpleMath::Vector3 coo
 
 	normalisedLookDirUp.Normalize();
 	
-	SimpleMath::Vector3 newPosition = * playersCurrentPosition
-		+ (normalisedLookDirForward * coords.x) // forward component of user input 
+	SimpleMath::Vector3 offset = (normalisedLookDirForward * coords.x) // forward component of user input
 		+ (normalisedLookDirRight * coords.y) // right component of user input
 		+ (normalisedLookDirUp * coords.z); // up component of user input
 
-
-	auto currentPositionMutableAndVisual = getObjectPhysics->getObjectPositionMutableAndVisual(entityToTeleport);
-	*currentPositionMutableAndVisual.first = newPosition;
-	*currentPositionMutableAndVisual.second = newPosition;
-
-	//if (unfreezeObjectPhysicsWeak.has_value())
-	//{
-	//	lockOrThrow(unfreezeObjectPhysicsWeak.value(), unfreezeObjectPhysics);
-	//	unfreezeObjectPhysics->unfreezeObjectPhysics(playerDatum);
-	//}
-	//else
-	//{
-	//	PLOG_ERROR << "unfreezeObjectPhysics service failed, cannot unfreeze physics";
-	//}
-
-	lockOrThrow(messagesGUIWeak, messagesGUI);
-	messagesGUI->addMessage(std::format("Teleporting to {:.2f}, {:.2f}, {:.2f}", newPosition.x, newPosition.y, newPosition.z));
-
+	// teleport relative to players position, even if we're teleporting an object other than the player
+	settings->syncedCommandRequestEvent->operator()(mGame, SyncedCommand::make(SyncedCommandType::teleportBy, entityToTeleport, playerDatum, offset.x, offset.y, offset.z));
 }
 
 
