@@ -30,15 +30,19 @@ public:
 
 		hotkeyRenderer.renderHotkey(mHotkey);
 		ImGui::SameLine();
+		ImGui::BeginDisabled(mSettings->speedhackToggle->IsInputLocked());
 		if (ImGui::Checkbox("Speedhack", &mSettings->speedhackToggle->GetValueDisplay()))
 		{
 			PLOG_VERBOSE << "GUISpeedhack being toggled to " << mSettings->speedhackToggle->GetValueDisplay();
 			mSettings->speedhackToggle->UpdateValueWithInput();
 		}
+		ImGui::EndDisabled();
 		renderTooltip();
 		ImGui::SameLine();
 		ImGui::SetNextItemWidth(100);
+		ImGui::BeginDisabled(mSettings->speedhackSetting->IsInputLocked());
 		ImGui::InputDouble("##settingForSpeedhack", &mSettings->speedhackSetting->GetValueDisplay());
+		ImGui::EndDisabled();
 		if (ImGui::IsItemDeactivatedAfterEdit())
 		{
 			PLOG_VERBOSE << "GUISpeedhack speedsetting being updated to " << mSettings->speedhackSetting->GetValueDisplay();

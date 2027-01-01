@@ -12,6 +12,16 @@ private:
 	std::function<bool(T)> isInputValid;
 	std::string mOptionName;
 	std::mutex updateValueWithInputMutex{};
+	std::function<bool(T)> inputInterceptor;
+	std::atomic<bool> inputLocked = false;
+
+	void commitValue(T newValue)
+	{
+		valueDisplay = newValue;
+		value = newValue;
+		PLOG_VERBOSE << "Firing value changed event for " << mOptionName;
+		valueChangedEvent.get()->operator()(value);
+	}
 
 public:
 
@@ -31,18 +41,45 @@ public:
 	{
 		std::lock_guard<std::mutex> lock(updateValueWithInputMutex);
 
-		if (isInputValid(valueDisplay))
+		if (inputLocked)
 		{
-			value = valueDisplay;
-			PLOG_VERBOSE << "Firing value changed event for " << mOptionName;
-			valueChangedEvent.get()->operator()(value);
-			//valueChangedEvent->operator ()(value);
+			valueDisplay = value;
+			return;
 		}
-		else
+
+		if (!isInputValid(valueDisplay))
 		{
 			PLOG_ERROR << "Input failed validation for setting: " << mOptionName << std::endl << "old setting: " << value << std::endl << "bad new setting: " << valueDisplay;
 			valueDisplay = value; // reset valueDisplay back to stored value
+			return;
 		}
+
+		if (inputInterceptor && inputInterceptor(valueDisplay))
+		{
+			valueDisplay = value;
+			return;
+		}
+
+		commitValue(valueDisplay);
+	}
+
+	// The interceptor returns true to take over the change: the value then stays as it was until ApplyValue is called.
+	void SetInputInterceptor(std::function<bool(T)> interceptor)
+	{
+		std::lock_guard<std::mutex> lock(updateValueWithInputMutex);
+		inputInterceptor = interceptor;
+	}
+
+	bool IsValidInput(T candidate) const { return isInputValid(candidate); }
+
+	// While locked, input from the GUI and hotkeys is ignored. ApplyValue still works.
+	void SetInputLocked(bool isLocked) { inputLocked = isLocked; }
+	bool IsInputLocked() const { return inputLocked; }
+
+	void ApplyValue(T newValue)
+	{
+		std::lock_guard<std::mutex> lock(updateValueWithInputMutex);
+		commitValue(newValue);
 	}
 
 	

@@ -14,11 +14,12 @@ private:
 
 	std::weak_ptr<ActionEvent> mEventToFireWeak;
 	std::weak_ptr<BinarySetting<int>> mOptionIntWeak;
+	std::shared_ptr<std::atomic<bool>> mIsLocked;
 	std::vector<std::thread> mUpdateSettingThreads;
 public:
 
-	GUIButtonAndInt(GameState implGame, ToolTipCollection tooltip, std::optional<RebindableHotkeyEnum> hotkey, std::string buttonText, std::string inputLabel, std::shared_ptr<BinarySetting<int>> optionInt, std::shared_ptr<ActionEvent> eventToFire)
-		: IGUIElement(implGame, hotkey, tooltip), mOptionIntWeak(optionInt), mEventToFireWeak(eventToFire), mInputLabel(inputLabel), mButtonText(buttonText)
+	GUIButtonAndInt(GameState implGame, ToolTipCollection tooltip, std::optional<RebindableHotkeyEnum> hotkey, std::string buttonText, std::string inputLabel, std::shared_ptr<BinarySetting<int>> optionInt, std::shared_ptr<ActionEvent> eventToFire, std::shared_ptr<std::atomic<bool>> isLocked = nullptr)
+		: IGUIElement(implGame, hotkey, tooltip), mOptionIntWeak(optionInt), mEventToFireWeak(eventToFire), mIsLocked(isLocked), mInputLabel(inputLabel), mButtonText(buttonText)
 	{
 		PLOG_VERBOSE << "Constructing GUIButtonAndInt, name: " << getName();
 		this->currentHeight = GUIFrameHeightWithSpacing;
@@ -49,12 +50,14 @@ public:
 			ImGui::SameLine();
 		}
 
+		ImGui::BeginDisabled(mIsLocked && *mIsLocked);
 		if (ImGui::Button(mButtonText.c_str()))
 		{
 			PLOG_VERBOSE << "GUIButtonAndInt (" << getName() << ") firing button event";
 			auto& newThread = mUpdateSettingThreads.emplace_back(std::thread([mEvent = mEventToFire]() {mEvent->operator()(); }));
 			newThread.detach();
 		}
+		ImGui::EndDisabled();
 		renderTooltip();
 		ImGui::SameLine();
 		ImGui::SetNextItemWidth(100);

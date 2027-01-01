@@ -38,12 +38,14 @@ public:
 			ImGui::SameLine();
 		}
 
+		ImGui::BeginDisabled(mOptionToggle->IsInputLocked());
 		if (ImGui::Checkbox(mToggleText.c_str(), &mOptionToggle->GetValueDisplay()))
 		{
 			PLOG_VERBOSE << "GUIToggleButton (" << getName() << ") firing toggle event, new value: " << mOptionToggle->GetValueDisplay();
 			auto& newThread = mUpdateSettingThreads.emplace_back(std::thread([optionToggle = mOptionToggle]() { optionToggle->UpdateValueWithInput(); }));
 			newThread.detach();
 		}
+		ImGui::EndDisabled();
 		renderTooltip();
 		DEBUG_GUI_HEIGHT;
 	}
