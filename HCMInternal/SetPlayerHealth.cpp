@@ -38,7 +38,7 @@ private:
 			lockOrThrow(getPlayerDatumWeak, getPlayerDatum);
 			lockOrThrow(settingsWeak, settings);
 
-			Datum playerDatum = getPlayerDatum->getPlayerDatum();
+			Datum playerDatum = getPlayerDatum->getLocalPlayerDatum();
 
 			if (playerDatum.isNull()) throw HCMRuntimeException("Null player datum!");
 

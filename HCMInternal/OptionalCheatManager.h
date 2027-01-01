@@ -15,6 +15,7 @@
 // constructs and stores optionalcheats, updating OptionalCheatInfoManager as it constructs
 
 class OptionalCheatConstructor;
+class GameTickEventHook;
 
 class OptionalCheatManager
 {
@@ -43,6 +44,9 @@ public:
 		std::shared_ptr<HotkeyDefinitions> hotkeyDefinitions);
 	;
 	~OptionalCheatManager();
+
+	// null if the hook failed to construct for this game
+	std::shared_ptr<GameTickEventHook> getGameTickEventHook(GameState game);
 
 };
 

@@ -8,6 +8,7 @@
 ((cheatsHeadingGUI,(ALL_SUPPORTED_GAMES)))\
 ((overlaysHeadingGUI,(ALL_SUPPORTED_GAMES)))\
 ((cameraHeadingGUI,(ALL_SUPPORTED_GAMES)))\
+((coopSyncHeadingGUI,(ALL_GAMES_AND_MAINMENU)))\
 ((theaterHeadingGUI,(Halo3,Halo3ODST,HaloReach,Halo4)))\
 ((debugHeadingGUI, (ALL_SUPPORTED_GAMES)))
 

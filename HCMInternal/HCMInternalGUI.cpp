@@ -263,6 +263,7 @@ void HCMInternalGUI::primaryRender()
 	}
 
 	m_windowOpenLastFrame = m_WindowOpen;
+	updatePauseGameRequest();
 
 	LOG_ONCE(PLOG_VERBOSE << "unlocking currentGameGUIElementsMutex");
 
@@ -301,16 +302,16 @@ void HCMInternalGUI::onGUIShowingBlocksGameInputChanged(bool& newval)
 	}
 }
 
-void HCMInternalGUI::onGUIShowingPausesGameChanged(bool& newval)
+void HCMInternalGUI::updatePauseGameRequest()
 {
-	if (newval && m_WindowOpen && mControlServices->pauseGameService.has_value() && !pauseGameRequest)
-	{
-		pauseGameRequest = mControlServices->pauseGameService.value()->makeScopedRequest();
-	}
-	else if (!newval && m_WindowOpen && pauseGameRequest)
+	bool shouldPause = m_WindowOpen && mSettings->GUIShowingPausesGame->GetValue() && !*mSettings->isInCoop;
+	if (!shouldPause)
 	{
 		pauseGameRequest.reset();
+		return;
 	}
+	if (pauseGameRequest || !mControlServices->pauseGameService.has_value()) { return; }
+	pauseGameRequest = mControlServices->pauseGameService.value()->makeScopedRequest();
 }
 
 void HCMInternalGUI::onWindowJustOpened()
@@ -323,9 +324,6 @@ void HCMInternalGUI::onWindowJustOpened()
 
 	if (mSettings->GUIShowingBlocksInput->GetValue() && mControlServices->blockGameInputService.has_value())
 		blockGameInputRequest = mControlServices->blockGameInputService.value()->makeScopedRequest();
-
-	if (mSettings->GUIShowingPausesGame->GetValue() && mControlServices->pauseGameService.has_value())
-		pauseGameRequest = mControlServices->pauseGameService.value()->makeScopedRequest();
 }
 
 void HCMInternalGUI::onWindowJustClosed()
@@ -338,8 +336,5 @@ void HCMInternalGUI::onWindowJustClosed()
 
 	if (blockGameInputRequest)
 		blockGameInputRequest.reset();
-
-	if (pauseGameRequest)
-		pauseGameRequest.reset();
 }
 

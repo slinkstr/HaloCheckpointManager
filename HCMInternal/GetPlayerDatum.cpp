@@ -2,6 +2,7 @@
 #include "GetPlayerDatum.h"
 #include "MultilevelPointer.h"
 #include "PointerDataStore.h"
+#include "SettingsStateAndEvents.h"
 class SimpleGetPlayerDatum : public GetPlayerDatum::IGetPlayerDatumImpl
 {
 private:
@@ -19,6 +20,7 @@ private:
 	//data
 	std::shared_ptr<MultilevelPointer> playerDatumPointer;
 	std::optional<PlayerRecordLayout> recordLayout;
+	std::shared_ptr<std::atomic<uint64_t>> localPlayerNetId;
 
 	template<typename T>
 	static T readFrom(uintptr_t address)
@@ -53,7 +55,9 @@ private:
 	}
 
 public:
-	SimpleGetPlayerDatum(GameState game, IDIContainer& dicon) : mGame(game)
+	SimpleGetPlayerDatum(GameState game, IDIContainer& dicon)
+		: mGame(game),
+		localPlayerNetId(dicon.Resolve<SettingsStateAndEvents>().lock()->localPlayerNetId)
 	{
 		auto ptr = dicon.Resolve< PointerDataStore>().lock();
 		playerDatumPointer = ptr->getData<std::shared_ptr<MultilevelPointer>>("playerDatum", mGame);
@@ -78,6 +82,20 @@ public:
 		Datum playerDatum; // inits to null datum
 		if (!playerDatumPointer->readData(&playerDatum)) PLOG_ERROR << "Failed to read playerDatum: " << MultilevelPointer::GetLastError(); 
 		return playerDatum;
+	}
+
+	virtual Datum getLocalPlayerDatum() override
+	{
+		uint64_t ownNetId = localPlayerNetId->load();
+		if (!recordLayout || ownNetId == 0) { return getPlayerDatum(); }
+
+		auto players = readPlayers();
+		for (const auto& player : players)
+		{
+			if (player.netId == ownNetId) { return player.datum; }
+		}
+		if (players.size() > 1) { throw HCMRuntimeException("Could not tell which player is yours"); }
+		return getPlayerDatum();
 	}
 
 	virtual std::vector<Datum> getAllPlayerDatums() override

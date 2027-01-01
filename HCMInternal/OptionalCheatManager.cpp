@@ -174,6 +174,13 @@ public:
 		// now the only pointers to the optionalCheats are those that point inwardly rats' nest style
 	}
 
+	std::shared_ptr<GameTickEventHook> getGameTickEventHook(GameState game)
+	{
+		auto it = cheatCollection->find({ game, OptionalCheatEnum::GameTickEventHook });
+		if (it == cheatCollection->end()) { return nullptr; }
+		return std::dynamic_pointer_cast<GameTickEventHook>(it->second);
+	}
+
 	friend class OptionalCheatConstructor;
 
 };
@@ -283,6 +290,11 @@ OptionalCheatManager::OptionalCheatManager(std::shared_ptr<IGUIRequiredServices>
 
 
 OptionalCheatManager::~OptionalCheatManager() = default;
+
+std::shared_ptr<GameTickEventHook> OptionalCheatManager::getGameTickEventHook(GameState game)
+{
+	return storePimpl->getGameTickEventHook(game);
+}
 
 
 std::shared_ptr< IOptionalCheat> OptionalCheatConstructor::getOrMakeCheat(const std::pair<GameState, OptionalCheatEnum>& gameCheatPair, IDIContainer& dicon)

@@ -29,8 +29,7 @@ private:
 	ScopedCallback<ToggleEvent> mGUIShowingBlocksGameInputCallbackHandle;
 	std::shared_ptr<SharedRequestToken> blockGameInputRequest;
 
-	void onGUIShowingPausesGameChanged(bool& newval);
-	ScopedCallback<ToggleEvent> mGUIShowingPausesGameCallbackHandle;
+	void updatePauseGameRequest();
 	std::shared_ptr<SharedRequestToken> pauseGameRequest;
 
 	//injected services
@@ -89,7 +88,6 @@ public:
 		mSettings(settings),
 		mGUIShowingFreesMCCCursorCallbackHandle(settings->GUIShowingFreesCursor->valueChangedEvent, [this](bool& n) { onGUIShowingFreesMCCCursorChanged(n); }),
 		mGUIShowingBlocksGameInputCallbackHandle(settings->GUIShowingBlocksInput->valueChangedEvent, [this](bool& n) { onGUIShowingBlocksGameInputChanged(n); }),
-		mGUIShowingPausesGameCallbackHandle(settings->GUIShowingPausesGame->valueChangedEvent, [this](bool& n) { onGUIShowingPausesGameChanged(n); }),
 		m_WindowOpen(settings->GUIWindowOpen->GetValueDisplay()),
 		mIsCursorShowing(isCursorShowing)
 	{

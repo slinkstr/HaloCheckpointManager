@@ -168,7 +168,13 @@ public:
             auto lap = std::make_shared<Lapua>(); PLOGV << "lapua init";
             auto obsBypass = std::make_shared<OBSBypassManager>(d3d, settings->OBSBypassToggle, exp); PLOGV << "obsBypass init";
             auto hideWatermark = std::make_shared<HideWatermarkManager>(settings->hideWatermark, exp); PLOGV << "hideWatermark init";
-            auto featureSync = std::make_shared<FeatureSync>(settings);
+
+            FeatureSync::GameTickEventHooks gameTickEventHooks;
+            for (const GameState& game : AllSupportedGames)
+            {
+                if (auto hook = optionalCheats->getGameTickEventHook(game)) { gameTickEventHooks[game] = hook; }
+            }
+            auto featureSync = std::make_shared<FeatureSync>(ptrStore, imes, settings, mccStateHook, gameTickEventHooks);
 
             d3d->beginHook();
 

@@ -14463,4 +14463,88 @@
 		</Version>
 
 	</VersionedEntry>
+
+	<!--#region FeatureSync (MCC exe chat plumbing)-->
+
+	<!--global slot holding the chat manager singleton ptr
+	scan nw "48 8b 05 ** ** ** ** 48 85 c0 75 ** b9 d8 05 00 00", the first mov reads it-->
+	<VersionedEntry Name="chatManagerGlobal" Type="MultilevelPointer::ExeOffset">
+		<Version Version="1.3528.0.0" ProcessType="Steam">
+			<Offsets>
+				<Offset>0x4000C78</Offset>
+			</Offsets>
+		</Version>
+	</VersionedEntry>
+
+	<!--MCC's own chat submit entry: (mgr, netId, channel, const char* text, flag)
+	scan nw "4d 8b e1 41 8b f0 4c 8b fa 4c 8b f1 33 ff 89 7c 24 20", function starts 0x2D above-->
+	<VersionedEntry Name="chatSubmitFunction" Type="MultilevelPointer::ExeOffset">
+		<Version Version="1.3528.0.0" ProcessType="Steam">
+			<Offsets>
+				<Offset>0x25AF70</Offset>
+			</Offsets>
+		</Version>
+	</VersionedEntry>
+
+	<!--handler for a finished online text check before a send. rcx = handler, check task at +0x10
+	scan nw "48 8b 51 10 83 7a 2c 00 7c ** 83 7a 28 04 74", function starts 0x21 above-->
+	<VersionedEntry Name="chatSendCheckedFunction" Type="MultilevelPointer::ExeOffset">
+		<Version Version="1.3528.0.0" ProcessType="Steam">
+			<Offsets>
+				<Offset>0x271284</Offset>
+			</Offsets>
+		</Version>
+	</VersionedEntry>
+
+	<!--test of the player's text chat filtering setting (dil), out string with the original text at rsi
+	scan nw "48 8b ce e8 ** ** ** ** 40 84 ff 0f 84 ** ** ** ** 48 8d 3d", put it on the test dil, dil-->
+	<VersionedEntry Name="chatFilterCheck" Type="MultilevelPointer::ExeOffset">
+		<Version Version="1.3528.0.0" ProcessType="Steam">
+			<Offsets>
+				<Offset>0x25B3C1</Offset>
+			</Offsets>
+		</Version>
+	</VersionedEntry>
+
+	<!--start of the function MCC calls regularly to handle network events (PlayFab Party). HCM runs its co-op sync updates from it.
+	scan nw "48 8d a8 d8 fc ff ff 48 81 ec 00 04 00 00 48 c7 45 b8", function starts 0xC above-->
+	<VersionedEntry Name="chatPumpFunction" Type="MultilevelPointer::ExeOffset">
+		<Version Version="1.3528.0.0" ProcessType="Steam">
+			<Offsets>
+				<Offset>0x246070</Offset>
+			</Offsets>
+		</Version>
+	</VersionedEntry>
+
+	<!--after the call that reads a received message's text into the std::string at [rbp+0x70].
+	scan nw "90 4c 39 b5 80 00 00 00 0f 84"-->
+	<VersionedEntry Name="chatExtractReturn" Type="MultilevelPointer::ExeOffset">
+		<Version Version="1.3528.0.0" ProcessType="Steam">
+			<Offsets>
+				<Offset>0x260D88</Offset>
+			</Offsets>
+		</Version>
+	</VersionedEntry>
+
+	<!--same call for the chat history, string at [rbp+0x07].
+	scan nw "90 48 83 7d 17 00 74 ** 48 8b 4b 08", put it on the cmp after the nop-->
+	<VersionedEntry Name="chatExtractReturn2" Type="MultilevelPointer::ExeOffset">
+		<Version Version="1.3528.0.0" ProcessType="Steam">
+			<Offsets>
+				<Offset>0x2713DD</Offset>
+			</Offsets>
+		</Version>
+	</VersionedEntry>
+
+	<!--null check of the local echo callback (rcx) in the chat send function, message text at [rbp-0x38]
+	scan nw "48 8b 8a f0 01 00 00 48 85 c9 74 ** 45 84 ff", put it on the test rcx, rcx-->
+	<VersionedEntry Name="chatEchoCallbackCheck" Type="MultilevelPointer::ExeOffset">
+		<Version Version="1.3528.0.0" ProcessType="Steam">
+			<Offsets>
+				<Offset>0x25B799</Offset>
+			</Offsets>
+		</Version>
+	</VersionedEntry>
+
+	<!--#endregion FeatureSync-->
 </root>

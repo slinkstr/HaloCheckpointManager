@@ -222,6 +222,23 @@ private:
 						(game, ToolTipCollection("Hides the HCM message log too."), std::nullopt, "Also hide HCM messages", settings->hideWatermarkHideMessages));
 
 
+			case GUIElementEnum::coopSyncHeadingGUI:
+				return std::optional<std::shared_ptr<IGUIElement>>(std::make_shared<GUIHeading>
+					(game, ToolTipCollection("Uses cheats together with other HCM users in co-op, without desyncing"), "Co-op", headerChildElements
+						{
+						createNestedElement(GUIElementEnum::coopSyncToggleGUI),
+						createNestedElement(GUIElementEnum::coopSyncHideChatMessagesGUI),
+						}));
+
+				case GUIElementEnum::coopSyncToggleGUI:
+					return std::optional<std::shared_ptr<IGUIElement>>(std::make_shared<GUISimpleToggle<false>>
+						(game, ToolTipCollection("Applies cheats, checkpoints and reverts on every player's game at the same tick. Every player needs this on.\nWhile off, using them in co-op only changes your own game and desyncs the session."), std::nullopt, "Sync HCM in co-op", settings->coopSyncToggle));
+
+				case GUIElementEnum::coopSyncHideChatMessagesGUI:
+					return std::optional<std::shared_ptr<IGUIElement>>(std::make_shared<GUISimpleToggle<false>>
+						(game, ToolTipCollection("Hides the HCM messages that co-op sync sends through the game chat"), std::nullopt, "Hide co-op sync chat messages", settings->coopSyncHideChatMessages));
+
+
 			case GUIElementEnum::saveManagementHeadingGUI:
 				return std::optional<std::shared_ptr<IGUIElement>>(std::make_shared<GUIHeading>
 					(game, ToolTipCollection("Features for managing your checkpoints (savestates)"), "Save Management", headerChildElements

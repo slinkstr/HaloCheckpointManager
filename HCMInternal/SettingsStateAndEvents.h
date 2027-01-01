@@ -80,6 +80,8 @@ public:
 	// fired by cheats; FeatureSync routes the first to the second
 	std::shared_ptr<SyncedCommandRequestEvent> syncedCommandRequestEvent = std::make_shared<SyncedCommandRequestEvent>();
 	std::shared_ptr<SyncedCommandEvent>        syncedCommandEvent        = std::make_shared<SyncedCommandEvent>();
+	std::shared_ptr<std::atomic<uint64_t>> localPlayerNetId = std::make_shared<std::atomic<uint64_t>>(0); // 0 until FeatureSync finds it
+	std::shared_ptr<std::atomic<bool>> isInCoop = std::make_shared<std::atomic<bool>>(false); // set by FeatureSync
 	// true while FeatureSync cannot accept the matching request
 	std::shared_ptr<std::atomic<bool>> forceCheckpointLocked     = std::make_shared<std::atomic<bool>>(false);
 	std::shared_ptr<std::atomic<bool>> forceRevertLocked         = std::make_shared<std::atomic<bool>>(false);
@@ -289,6 +291,20 @@ public:
 			false,
 			[](bool in) { return true; },
 			nameof(hideWatermark)
+		);
+
+	std::shared_ptr<BinarySetting<bool>> coopSyncToggle = std::make_shared<BinarySetting<bool>>
+		(
+			true,
+			[](bool in) { return true; },
+			nameof(coopSyncToggle)
+		);
+
+	std::shared_ptr<BinarySetting<bool>> coopSyncHideChatMessages = std::make_shared<BinarySetting<bool>>
+		(
+			true,
+			[](bool in) { return true; },
+			nameof(coopSyncHideChatMessages)
 		);
 
 	std::shared_ptr<BinarySetting<bool>> hideWatermarkHideMessages = std::make_shared<BinarySetting<bool>>
@@ -2089,6 +2105,8 @@ public:
 			softCeilingOverlayColorKill,
 			softCeilingOverlaySolidTransparency,
 			softCeilingOverlayWireframeTransparency,
+		coopSyncToggle,
+		coopSyncHideChatMessages,
 		hideWatermarkHideMessages,
 		advanceTicksCount,
 		injectionIgnoresChecksum,
