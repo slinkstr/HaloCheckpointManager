@@ -4,6 +4,7 @@
 #include "GUISimpleButton.h"
 #include "MCCStateHook.h"
 #include "imgui.h"
+#include "imgui_internal.h"
 #include "Lapua.h"
 #define addTooltip(x) if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) ImGui::SetTooltip(x)
 
@@ -190,8 +191,18 @@ void HCMInternalGUI::primaryRender()
 
 	mWindowSize.y = (minimumWindowSize.y > totalContentHeight ? totalContentHeight : minimumWindowSize.y);
 
+	// ImGui only reports the end of an edit to a widget that is submitted again afterwards, so closing mid-edit needs one more pass over the contents.
+	const bool isClosing            = !m_WindowOpen && m_windowOpenLastFrame;
+	const bool isFlushingLastEdit   = isClosing && ImGui::GetActiveID() != 0;
+	const bool shouldSubmitContents = m_WindowOpen || isFlushingLastEdit;
+
+	if (isFlushingLastEdit)
+	{
+		ImGui::ClearActiveID();
+	}
+
 	// check for hide-watermark toggle (only if window is collapsed)
-	if (!m_WindowOpen && mSettings->hideWatermark->GetValue() && Lapua::lapuaGood && Lapua::lapuaGood2)
+	if (!shouldSubmitContents && mSettings->hideWatermark->GetValue() && Lapua::lapuaGood && Lapua::lapuaGood2)
 	{
 		// do nothing
 		LOG_ONCE(PLOG_DEBUG << "skipping rendering collapsed window due to hideWatermark setting");
@@ -202,21 +213,30 @@ void HCMInternalGUI::primaryRender()
 		ImGui::SetNextWindowSize(mWindowSize);
 		ImGui::SetNextWindowPos(mWindowPos);
 
-		if (m_WindowOpen)
+		if (shouldSubmitContents)
+		{
 			ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.00f, 0.80f, 0.40f, 1.00f));
+		}
 		else
+		{
 			ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.00f, 0.60f, 0.25f, 1.00f));
+		}
 
 
 
 		ImGuiWindowFlags blockInputsIfNoCursor = *mIsCursorShowing == true ? ImGuiWindowFlags_None : ImGuiWindowFlags_NoInputs & ImGuiWindowFlags_NoMouseInputs;
 
-		ImGui::SetNextWindowCollapsed(!m_WindowOpen);
-		m_WindowOpen = ImGui::Begin(m_WindowOpen ? "Halo Checkpoint Manager###HCM" : "HCM###HCM", nullptr, windowFlags | blockInputsIfNoCursor); // Create window. Returns false when window collapsed
+		ImGui::SetNextWindowCollapsed(!shouldSubmitContents);
+		const bool areContentsVisible = ImGui::Begin(shouldSubmitContents ? "Halo Checkpoint Manager###HCM" : "HCM###HCM", nullptr, windowFlags | blockInputsIfNoCursor); // Create window. Returns false when window collapsed
+
+		if (!isFlushingLastEdit)
+		{
+			m_WindowOpen = areContentsVisible;
+		}
 
 		ImGui::PopStyleColor();
 
-		if (m_WindowOpen)  //only bother rendering children if it's not collapsed
+		if (areContentsVisible)  //only bother rendering children if it's not collapsed
 		{	
 			mGUIMCCState.render(); // render header
 

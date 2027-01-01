@@ -38,7 +38,8 @@ public:
 		renderTooltip();
 		ImGui::SameLine();
 		ImGui::SetNextItemWidth(100);
-		if (ImGui::InputDouble("##settingForSpeedhack", &mSettings->speedhackSetting->GetValueDisplay()))
+		ImGui::InputDouble("##settingForSpeedhack", &mSettings->speedhackSetting->GetValueDisplay());
+		if (ImGui::IsItemDeactivatedAfterEdit())
 		{
 			PLOG_VERBOSE << "GUISpeedhack speedsetting being updated to " << mSettings->speedhackSetting->GetValueDisplay();
 			auto& newThread = mUpdateSettingThreads.emplace_back(std::thread([optionToggle = mSettings->speedhackSetting]() { optionToggle->UpdateValueWithInput(); }));
