@@ -1118,10 +1118,12 @@
 	</VersionedEntry>-->
 
 
-	<!-- there's several ways to do this, the easiest way is to use mod tools to find where main gameloop gets the gamespeed float and nop that/set it to zero-->
+	<!-- there's several ways to do this, the easiest way is to use mod tools to find where main gameloop gets the gamespeed float and nop that/set it to zero -->
+	<!-- Halo 1: check what accesses pause flag (0x2E ahead of forceCheckpoint flag) -->
+	<!-- Halo 3, ODST, Reach, Halo 4: nop the call that works out how many ticks to run
+	scan nw "4c 8d 45 6f 48 8d 55 67 0f 28 ** e8" (Reach: "4c 8d 45 6f 48 8d 55 67 41 0f 28 ** e8"), put it on the e8 -->
 	<VersionedEntry Name="pauseGameFunction" Type="MultilevelPointer::ModuleOffset">
 
-		<!--check what accesses pause flag (0x2E ahead of forceCheckpoint flag)-->
 		<Version Version="1.2448.0.0" Game="Halo1">
 			<Module>halo1.dll</Module>
 			<Offsets>
@@ -1220,7 +1222,7 @@
 		<Version Version="1.3528.0.0" Game="Halo3">
 			<Module>halo3.dll</Module>
 			<Offsets>
-				<Offset>0x36222</Offset>
+				<Offset>0xB2A56</Offset>
 			</Offsets>
 		</Version>
 
@@ -1260,7 +1262,7 @@
 		<Version Version="1.3528.0.0" Game="Halo3ODST">
 			<Module>halo3odst.dll</Module>
 			<Offsets>
-				<Offset>0x38666</Offset>
+				<Offset>0xC0221</Offset>
 			</Offsets>
 		</Version>
 
