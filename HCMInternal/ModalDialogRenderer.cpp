@@ -31,12 +31,11 @@ private:
 
 		std::optional<std::shared_ptr< FreeMCCCursor>> mFreeMCCCursorService;
 		std::optional<std::shared_ptr< BlockGameInput>> mBlockGameInputService;
-		std::optional<std::shared_ptr< PauseGame>> mPauseGameService;
 		std::shared_ptr<TokenSharedRequestProvider> mHotkeyDisabler;
 
 		std::shared_ptr<GUIServiceInfo> guiFailures;
 
-		std::tuple<std::shared_ptr<SharedRequestToken>, std::shared_ptr<SharedRequestToken>, std::shared_ptr<SharedRequestToken>> getScopedRequests()
+		std::pair<std::shared_ptr<SharedRequestToken>, std::shared_ptr<SharedRequestToken>> getScopedRequests()
 		{
 			std::shared_ptr<SharedRequestToken> scopedFreeCursorRequest;
 			if (mFreeMCCCursorService.has_value())
@@ -52,15 +51,7 @@ private:
 				scopedBlockInputRequest = mBlockGameInputService.value()->makeScopedRequest();
 			}
 
-			std::shared_ptr<SharedRequestToken> scopedPauseRequest;
-			if (mPauseGameService.has_value())
-			{
-				PLOG_DEBUG << "ModalDialogRenderer requesting pauseGame";
-				scopedPauseRequest = mPauseGameService.value()->makeScopedRequest();
-			}
-
-			return std::tuple<std::shared_ptr<SharedRequestToken>, std::shared_ptr<SharedRequestToken>, std::shared_ptr<SharedRequestToken>>
-			{ std::move(scopedFreeCursorRequest) , std::move(scopedBlockInputRequest), std::move(scopedPauseRequest) };
+			return { std::move(scopedFreeCursorRequest), std::move(scopedBlockInputRequest) };
 		}
 
 public:
@@ -81,7 +72,7 @@ public:
 
 		PLOG_DEBUG << "disabling hotkeys and creating scoped requests";
 		dialogToShow->disableHotkeys(mHotkeyDisabler); // di`sable hotkeys while dialog open
-		auto scopedRequests = getScopedRequests(); // pause game, free cursor, and block input while dialog open
+		auto scopedRequests = getScopedRequests(); // free cursor and block input while dialog open
 
 
 
@@ -126,7 +117,7 @@ public:
 
 		PLOG_DEBUG << "disabling hotkeys and creating scoped requests";
 		dialogToShow->disableHotkeys(mHotkeyDisabler); // disable hotkeys while dialog open
-		auto scopedRequests = getScopedRequests(); // pause game, free cursor, and block input while dialog open
+		auto scopedRequests = getScopedRequests(); // free cursor and block input while dialog open
 
 
 		while (dialogToShow->isDialogOpen() == true)
@@ -155,7 +146,6 @@ public:
 		: mImGuiRenderCallbackHandle(pRenderEvent, [this](SimpleMath::Vector2 screenSize) {onImGuiRenderEvent(screenSize); }),
 		mFreeMCCCursorService(controlServiceContainer->freeMCCSCursorService),
 		mBlockGameInputService(controlServiceContainer->blockGameInputService),
-		mPauseGameService(controlServiceContainer->pauseGameService),
 		mHotkeyDisabler(hotkeyDisabler)
 	{
 	}
