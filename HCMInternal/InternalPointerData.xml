@@ -6868,6 +6868,11 @@
 	<!-- #endregion getHavokData-->
 
 	<!-- #region playerDatum-->
+	<!-- Halo 2: "players" array, then the first record's unit: records start at 0x58 (stored at +0x48), unit at +0x2C.
+	scan nw "41 b8 ** ** 00 00 41 8d 51 10 e8 ** ** ** ** 33 d2 48 89 05", the last mov stores the array pointer -->
+	<!-- Halo 4: game state base, then the first player record's unit.
+	base: 0x28 behind checkpointLocation1. record: in a mission, scan wr string "players", take the one with the record size (F18) at +0x20.
+	+0x50 points to the first record, unit is at +0x2C. subtract the base -->
 	<VersionedEntry Name="playerDatum" Type="MultilevelPointer::ModuleOffset">
 		<Version Version="1.2448.0.0" Game="Halo1">
 			<Module>halo1.dll</Module>
@@ -6910,7 +6915,8 @@
 			</Offsets>
 		</Version>
 
-		<!--scan nw "4c 8d 43 14 89 4b 04 ", the mov[rbx+04], ecx will access only the playerDatum.-->
+		<!--scan nw "4c 8d 43 14 89 4b 04 ", the mov[rbx+04], ecx will access only the playerDatum.
+		this finds a separate unit table, not the player records-->
 		<Version Version="1.2448.0.0" Game="Halo2">
 			<Module>halo2.dll</Module>
 			<Offsets>
@@ -6938,7 +6944,8 @@
 		<Version Version="1.3528.0.0" Game="Halo2">
 			<Module>halo2.dll</Module>
 			<Offsets>
-				<Offset>0xE805E4</Offset>
+				<Offset>0xE80A28</Offset>
+				<Offset>0x84</Offset>
 			</Offsets>
 		</Version>
 
@@ -7054,7 +7061,8 @@
 		</Version>
 
 		<!--a few options for pointers here-->
-		<!--scan nw "70 89 b3 a4 00 00 00" check what acc on restart-->
+		<!--scan nw "70 89 b3 a4 00 00 00" check what acc on restart
+		this finds a structure for one player, not the player records-->
 		<Version Version="1.2448.0.0" Game="Halo4">
 			<Module>halo4.dll</Module>
 			<Offsets>
@@ -7086,13 +7094,71 @@
 		<Version Version="1.3528.0.0" Game="Halo4">
 			<Module>halo4.dll</Module>
 			<Offsets>
-				<Offset>0x1187FCC</Offset>
-				<Offset>0xA4</Offset>
+				<Offset>0x2AE2AB8</Offset>
+				<Offset>0x5890E8</Offset>
 			</Offsets>
 		</Version>
 
 	</VersionedEntry>
 	<!-- #endregion playerDatum-->
+	<!-- #region playerRecord-->
+	<!--playerDatum points into the first of 16 player records. Each game passes their size when it creates the "players" array.
+	Not needed for Halo 1, whose playerDatum already is the local player.
+	scan string "players", find the code that uses it. the size goes in r8d, the record count (0x10) in edx-->
+	<VersionedEntry Name="playerRecordSize" Type="int64_t">
+		<Version Version="1.3528.0.0" Game="Halo2">
+			<Offset>0x224</Offset>
+		</Version>
+		<Version Version="1.3528.0.0" Game="Halo3">
+			<Offset>0x2F8</Offset>
+		</Version>
+		<Version Version="1.3528.0.0" Game="Halo3ODST">
+			<Offset>0x418</Offset>
+		</Version>
+		<Version Version="1.3528.0.0" Game="HaloReach">
+			<Offset>0x490</Offset>
+		</Version>
+		<Version Version="1.3528.0.0" Game="Halo4">
+			<Offset>0xF18</Offset>
+		</Version>
+	</VersionedEntry>
+	<!--in a mission, search the first record for your unit's datum. null while dead-->
+	<VersionedEntry Name="playerRecordDatumOffset" Type="int64_t">
+		<Version Version="1.3528.0.0" Game="Halo2">
+			<Offset>0x2C</Offset>
+		</Version>
+		<Version Version="1.3528.0.0" Game="Halo3">
+			<Offset>0x28</Offset>
+		</Version>
+		<Version Version="1.3528.0.0" Game="Halo3ODST">
+			<Offset>0x28</Offset>
+		</Version>
+		<Version Version="1.3528.0.0" Game="HaloReach">
+			<Offset>0x28</Offset>
+		</Version>
+		<Version Version="1.3528.0.0" Game="Halo4">
+			<Offset>0x2C</Offset>
+		</Version>
+	</VersionedEntry>
+	<!--in co-op, search the records for each player's 64 bit network id-->
+	<VersionedEntry Name="playerRecordNetIdOffset" Type="int64_t">
+		<Version Version="1.3528.0.0" Game="Halo2">
+			<Offset>0x8</Offset>
+		</Version>
+		<Version Version="1.3528.0.0" Game="Halo3">
+			<Offset>0x8</Offset>
+		</Version>
+		<Version Version="1.3528.0.0" Game="Halo3ODST">
+			<Offset>0x8</Offset>
+		</Version>
+		<Version Version="1.3528.0.0" Game="HaloReach">
+			<Offset>0x8</Offset>
+		</Version>
+		<Version Version="1.3528.0.0" Game="Halo4">
+			<Offset>0x10</Offset>
+		</Version>
+	</VersionedEntry>
+	<!-- #endregion playerRecord-->
 
 
 	<VersionedEntry Name="playerViewAngle" Type="MultilevelPointer::ModuleOffset">

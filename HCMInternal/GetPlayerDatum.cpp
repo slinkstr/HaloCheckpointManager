@@ -5,15 +5,72 @@
 class SimpleGetPlayerDatum : public GetPlayerDatum::IGetPlayerDatumImpl
 {
 private:
+	static constexpr int kMaxPlayers = 16;
+
+	struct PlayerRecordLayout
+	{
+		int64_t size;
+		int64_t netIdOffset;
+		int64_t datumOffset;
+	};
+
 	GameState mGame; 
 
 	//data
 	std::shared_ptr<MultilevelPointer> playerDatumPointer;
+	std::optional<PlayerRecordLayout> recordLayout;
+
+	template<typename T>
+	static T readFrom(uintptr_t address)
+	{
+		T value;
+		if (!MultilevelPointerSpecialisation::Resolved((void*)address).readData(&value)) { throw HCMRuntimeException(std::format("Failed to read player record: {}", MultilevelPointer::GetLastError())); }
+		return value;
+	}
+
+	struct Player
+	{
+		uint64_t netId;
+		Datum datum;
+	};
+
+	// The first record always counts as a player, because its network id may be missing in a solo game.
+	std::vector<Player> readPlayers() const
+	{
+		uintptr_t firstDatumAddress;
+		if (!playerDatumPointer->resolve(&firstDatumAddress)) { throw HCMRuntimeException(std::format("Failed to resolve playerDatum: {}", MultilevelPointer::GetLastError())); }
+
+		std::vector<Player> players;
+		uintptr_t firstRecord = firstDatumAddress - recordLayout->datumOffset;
+		for (int i = 0; i < kMaxPlayers; i++)
+		{
+			uintptr_t record = firstRecord + i * recordLayout->size;
+			uint64_t netId = readFrom<uint64_t>(record + recordLayout->netIdOffset);
+			if (i > 0 && netId == 0) { continue; }
+			players.push_back({ netId, readFrom<Datum>(record + recordLayout->datumOffset) });
+		}
+		return players;
+	}
 
 public:
 	SimpleGetPlayerDatum(GameState game, IDIContainer& dicon) : mGame(game)
 	{
-		playerDatumPointer = dicon.Resolve< PointerDataStore>().lock()->getData<std::shared_ptr<MultilevelPointer>>("playerDatum", mGame);
+		auto ptr = dicon.Resolve< PointerDataStore>().lock();
+		playerDatumPointer = ptr->getData<std::shared_ptr<MultilevelPointer>>("playerDatum", mGame);
+
+		try
+		{
+			recordLayout =
+			{
+				.size        = *ptr->getData<std::shared_ptr<int64_t>>("playerRecordSize"       , mGame),
+				.netIdOffset = *ptr->getData<std::shared_ptr<int64_t>>("playerRecordNetIdOffset", mGame),
+				.datumOffset = *ptr->getData<std::shared_ptr<int64_t>>("playerRecordDatumOffset", mGame),
+			};
+		}
+		catch (HCMInitException& ex)
+		{
+			PLOG_INFO << "No player record layout for " << mGame.toString() << ": " << ex.what();
+		}
 	}
 
 	virtual Datum getPlayerDatum() override
@@ -21,6 +78,18 @@ public:
 		Datum playerDatum; // inits to null datum
 		if (!playerDatumPointer->readData(&playerDatum)) PLOG_ERROR << "Failed to read playerDatum: " << MultilevelPointer::GetLastError(); 
 		return playerDatum;
+	}
+
+	virtual std::vector<Datum> getAllPlayerDatums() override
+	{
+		if (!recordLayout) { return { getPlayerDatum() }; }
+
+		std::vector<Datum> datums;
+		for (const auto& player : readPlayers())
+		{
+			if (!player.datum.isNull()) { datums.push_back(player.datum); }
+		}
+		return datums;
 	}
 };
 
