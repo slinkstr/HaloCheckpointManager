@@ -43,7 +43,7 @@ private:
 		{ SkullEnum::Thunderstorm,{ "Thunderstorm", "Upgrades the rank of most enemies.", RebindableHotkeyEnum::skullThunderstormHotkey}},
 		{ SkullEnum::Tilt,{ "Tilt", "Enemy resistances and weaknesses are increased.", RebindableHotkeyEnum::skullTiltHotkey}},
 		{ SkullEnum::ToughLuck,{ "Tough Luck", "Enemies always go berserk, always dive out of the way, never flee.", RebindableHotkeyEnum::skullToughLuckHotkey}},
-		{ SkullEnum::Bandanna,{ "Bandanna", "Infinite Ammo, Grenades, Armor Ability, and more…", RebindableHotkeyEnum::skullBandannaHotkey}},
+		{ SkullEnum::Bandanna,{ "Bandanna", "Infinite Ammo, Grenades, Armor Ability, and more...", RebindableHotkeyEnum::skullBandannaHotkey}},
 		{ SkullEnum::BondedPair,{ "Bonded Pair", "Co-op skull: When one player dies, the other player gets a large damage boost that lasts a while", RebindableHotkeyEnum::skullBondedPairHotkey}},
 		{ SkullEnum::Boom,{ "Boom", "Once the skull is activated, explosion radius will increase x2.", RebindableHotkeyEnum::skullBoomHotkey}},
 		{ SkullEnum::Cowbell,{ "Cowbell", "Acceleration from explosions is increased.", RebindableHotkeyEnum::skullCowbellHotkey}},
@@ -58,7 +58,7 @@ private:
 		{ SkullEnum::ProphetBirthdayParty,{ "Prophet Birthday", "Punch that Prophet up to 11.", RebindableHotkeyEnum::skullProphetBirthdayPartyHotkey}},
 		{ SkullEnum::Scarab,{ "Scarab", "All player-held weapons fire Scarab Gun beams.", RebindableHotkeyEnum::skullScarabHotkey}},
 		{ SkullEnum::Sputnik,{ "Sputnik", "Mass of objects is decreased, making them more easily displaced.", RebindableHotkeyEnum::skullSputnikHotkey}},
-		{ SkullEnum::Acrophobia,{ "Acrophobia", "The Corps: Now issuing rifles AND wings…", RebindableHotkeyEnum::skullAcrophobiaHotkey}},
+		{ SkullEnum::Acrophobia,{ "Acrophobia", "The Corps: Now issuing rifles AND wings...", RebindableHotkeyEnum::skullAcrophobiaHotkey}},
 	};
 
 public:
