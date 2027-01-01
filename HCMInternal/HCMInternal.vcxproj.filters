@@ -157,6 +157,12 @@
     <ClInclude Include="SyncedCommand.h">
       <Filter>Services</Filter>
     </ClInclude>
+    <ClInclude Include="CoopSyncStatus.h">
+      <Filter>Services</Filter>
+    </ClInclude>
+    <ClInclude Include="GUICoopSyncStatus.h">
+      <Filter>Services\GUI\GUIElements</Filter>
+    </ClInclude>
     <ClInclude Include="SkullSwitch.h">
       <Filter>Classes</Filter>
     </ClInclude>

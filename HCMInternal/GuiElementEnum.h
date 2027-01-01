@@ -336,6 +336,7 @@
 ((coopSyncHeadingGUI, (ALL_GAMES_AND_MAINMENU)))\
 	((coopSyncToggleGUI, (ALL_GAMES_AND_MAINMENU)))\
 	((coopSyncHideChatMessagesGUI, (ALL_GAMES_AND_MAINMENU)))\
+	((coopSyncStatusGUI, (ALL_GAMES_AND_MAINMENU)))\
 ((theaterHeadingGUI, (Halo3,Halo3ODST,HaloReach,Halo4)))\
 ((debugHeadingGUI, (ALL_SUPPORTED_GAMES)))\
 	((getPlayerDatumGUI, (ALL_SUPPORTED_GAMES)))\

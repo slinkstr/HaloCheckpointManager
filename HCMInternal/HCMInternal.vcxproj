@@ -260,6 +260,8 @@
     <ClInclude Include="GUIInputSubpixel.h" />
     <ClInclude Include="GUIInvisible.h" />
     <ClInclude Include="GUILabel.h" />
+    <ClInclude Include="GUICoopSyncStatus.h" />
+    <ClInclude Include="CoopSyncStatus.h" />
     <ClInclude Include="GUISkullToggle.h" />
     <ClInclude Include="GUIViewAngleLineList.h" />
     <ClInclude Include="GUIWaypointList.h" />

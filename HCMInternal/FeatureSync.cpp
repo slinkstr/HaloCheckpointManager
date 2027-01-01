@@ -16,6 +16,7 @@ static constexpr uint64_t kBeaconIntervalMs    = 5000;
 static constexpr uint64_t kStaleAfterMs        = 2 * kBeaconIntervalMs;
 static constexpr uint64_t kMenuSettleMs        = 3000; // the state can flicker while a mission loads
 static constexpr uint64_t kMenuReplyIntervalMs = 5000;
+static constexpr uint64_t kStatusIntervalMs    = 250;
 static constexpr uint32_t kByeWaitMs           = 500; // MCC checks the text before it sends, and the hooks hide the message until then
 static constexpr size_t   kRoundTripSamples    = 3;
 static constexpr double   kDefaultLeadSeconds  = 2;   // until the round trip to a peer is known
@@ -156,11 +157,12 @@ private:
 
 	std::atomic<bool> isClosing = false;
 
-	std::mutex stateMutex; // guards the nine members below
+	std::mutex stateMutex; // guards the ten members below
 	bool isEntryCheckPending = true;
 	bool isPlayerListKnown = false;
 	std::set<uint32_t> playersAtMenu; // left the mission, but MCC still lists them
 	std::map<uint32_t, uint32_t> byeSequences; // by sender tag, so a late older message does not bring the peer back
+	std::string ownGamertag;
 	std::vector<SessionPlayer> otherPlayers; // everyone else in the session, with or without HCM
 	std::map<uint32_t, Peer> peers; // by sender tag
 	std::map<uint32_t, uint64_t> sentBeacons; // seq -> time queued, recent ones only
@@ -168,6 +170,7 @@ private:
 	std::vector<PendingExec> pendingExec;
 
 	uint64_t lastHelloMs = 0;
+	uint64_t lastStatusMs = 0;
 	uint64_t atMenuSinceMs = 0;
 	uint64_t lastMenuReplyMs = 0;
 
@@ -287,7 +290,12 @@ private:
 		isPlayerListKnown = isPlayerListKnown || players;
 		if (players)
 		{
-			std::erase_if(*players, [this](const SessionPlayer& player) { return player.tag == ownTag(); });
+			std::erase_if(*players, [this](const SessionPlayer& player)
+				{
+					if (player.tag != ownTag()) { return false; }
+					ownGamertag = player.gamertag;
+					return true;
+				});
 		}
 		if (players && *players != otherPlayers)
 		{
@@ -497,6 +505,49 @@ private:
 			peer.roundTripsMs.push_back(roundTripMs);
 			if (peer.roundTripsMs.size() > kRoundTripSamples) { peer.roundTripsMs.pop_front(); }
 		}
+	}
+
+	std::string getPlayerStatus(uint32_t tag, uint32_t tick) const
+	{
+		if (!isSyncOn()) { return "-"; }
+		if (playersAtMenu.contains(tag)) { return "At the menu"; }
+		if (tick == 0) { return "Waiting for mission"; }
+		auto peer = peers.find(tag);
+		if (peer == peers.end()) { return "No HCM sync"; }
+		return isStale(peer->second) ? "Not responding" : "Synced";
+	}
+
+	std::string getSyncSummary(uint32_t tick) const
+	{
+		if (!isSyncOn() || tick == 0 || isAloneInMission()) { return "Ready: no"; }
+		if (auto blockReason = findBlockReason()) { return std::format("Ready: no ({})", *blockReason); }
+		return "Ready: yes";
+	}
+
+	void updateStatus(uint32_t tick)
+	{
+		uint64_t now = realTimeMs();
+		if (now < lastStatusMs + kStatusIntervalMs) { return; }
+		lastStatusMs = now;
+
+		CoopSyncStatus status;
+		{
+			std::lock_guard<std::mutex> lock(stateMutex);
+			status.summary = getSyncSummary(tick);
+			status.delay   = "Command delay: N/A";
+			if (!peers.empty())
+			{
+				uint32_t leadTicks = getExecLeadTicks();
+				status.delay = std::format("Command delay: {:.2f} s ({} ticks)", leadTicks / (getTicksPerSecond() * getGameSpeed()), leadTicks);
+			}
+			if (!ownGamertag.empty()) { status.players.push_back({ ownGamertag, "You", std::nullopt }); }
+			for (const auto& player : otherPlayers)
+			{
+				auto peer = peers.find(player.tag);
+				status.players.push_back({ player.gamertag, getPlayerStatus(player.tag, tick), peer == peers.end() ? std::nullopt : peer->second.getRoundTripMs() });
+			}
+		}
+		settings->coopSyncStatus->set(std::move(status));
 	}
 
 	// sentTogether: settings the feature reads together with this one, applied first.
@@ -934,6 +985,7 @@ private:
 		updateCoopState();
 		turnOffTogglesOnEntry();
 		updateTickSubscription();
+		updateStatus(tick);
 
 		uint64_t now = realTimeMs();
 		bool isAtMenu = mccStateHook->getCurrentMCCState().currentPlayState == PlayState::MainMenu;
@@ -1175,6 +1227,7 @@ FeatureSync::FeatureSync(std::shared_ptr<PointerDataStore> ptr, std::shared_ptr<
 	{
 		PLOG_ERROR << "[Co-op sync] init failed: " << ex.what();
 		mes->addMessage("[Co-op sync] not ready");
+		settings->coopSyncStatus->set({ .summary = std::format("Unavailable: {}", ex.what()) });
 	}
 
 	routeRequest(settings->forceCheckpointRequestEvent    , settings->forceCheckpointEvent    , nameof(forceCheckpointEvent));

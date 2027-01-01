@@ -32,6 +32,7 @@
 #include "GUIWaypointList.h"
 #include "GUISkullToggle.h"
 #include "GUILabel.h"
+#include "GUICoopSyncStatus.h"
 #include "GUIButtonAndBinaryInt.h"
 #include "GUIInvisible.h"
 #include "GUIViewAngleLineList.h"
@@ -228,6 +229,7 @@ private:
 						{
 						createNestedElement(GUIElementEnum::coopSyncToggleGUI),
 						createNestedElement(GUIElementEnum::coopSyncHideChatMessagesGUI),
+						createNestedElement(GUIElementEnum::coopSyncStatusGUI),
 						}));
 
 				case GUIElementEnum::coopSyncToggleGUI:
@@ -237,6 +239,10 @@ private:
 				case GUIElementEnum::coopSyncHideChatMessagesGUI:
 					return std::optional<std::shared_ptr<IGUIElement>>(std::make_shared<GUISimpleToggle<false>>
 						(game, ToolTipCollection("Hides the HCM messages that co-op sync sends through the game chat"), std::nullopt, "Hide co-op sync chat messages", settings->coopSyncHideChatMessages));
+
+				case GUIElementEnum::coopSyncStatusGUI:
+					return std::optional<std::shared_ptr<IGUIElement>>(std::make_shared<GUICoopSyncStatus>
+						(game, ToolTipCollection("Players in your session and whether HCM can sync with them.\nThe round trip is the highest of the last few measurements and includes MCC's text check."), settings->coopSyncStatus));
 
 
 			case GUIElementEnum::saveManagementHeadingGUI:
