@@ -14556,25 +14556,31 @@
 		</Version>
 	</VersionedEntry>
 
-	<!--limits a campaign co-op host uses to kick a client that made it halt too often or for too long. int ms, default 60000
-	scan nw "48 8d 04 52 48 8d 0d ** ** ** ** 48 8d 04 c1 48 83 c4 28 c3", the lea rcx is a table of 0x18 byte entries. co-op host uses entry 7, this is +0x8 in it-->
-	<VersionedEntry Name="haltMaxBudget" Type="MultilevelPointer::ModuleOffset">
+	<!--jle that a co-op host takes until a client has lagged for 1000 ms, after that it stops to let the client catch up
+	reach: scan nw "2b ce 81 f9 e8 03 00 00 7e ** c7 43 ** 02 00 00 00", at +0x8
+	halo4: scan nw "2b c2 3d e8 03 00 00 7e ** c7 83 ** ** ** ** 02 00 00 00", at +0x7-->
+	<VersionedEntry Name="catchUpHaltFunction" Type="MultilevelPointer::ModuleOffset">
 		<Version Version="1.3528.0.0" Game="HaloReach">
 			<Module>haloreach.dll</Module>
 			<Offsets>
-				<Offset>0xD1FFFC</Offset>
+				<Offset>0x3C21FA</Offset>
+			</Offsets>
+		</Version>
+		<Version Version="1.3528.0.0" Game="Halo4">
+			<Module>halo4.dll</Module>
+			<Offsets>
+				<Offset>0x512C86</Offset>
 			</Offsets>
 		</Version>
 	</VersionedEntry>
 
-	<!--float per second, default 1/6
-	same table entry as haltMaxBudget, +0x14-->
-	<VersionedEntry Name="haltCountDecay" Type="MultilevelPointer::ModuleOffset">
+	<!--jle to jmp-->
+	<VersionedEntry Name="catchUpHaltCode" Type="Vector" Typename="byte">
 		<Version Version="1.3528.0.0" Game="HaloReach">
-			<Module>haloreach.dll</Module>
-			<Offsets>
-				<Offset>0xD20008</Offset>
-			</Offsets>
+			<Data>0xEB</Data>
+		</Version>
+		<Version Version="1.3528.0.0" Game="Halo4">
+			<Data>0xEB</Data>
 		</Version>
 	</VersionedEntry>
 	<!--#endregion FeatureSync-->

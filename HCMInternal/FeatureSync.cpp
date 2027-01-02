@@ -1,5 +1,6 @@
 #include "pch.h"
 #include "FeatureSync.h"
+#include "ModuleCache.h"
 #include "ModuleHook.h"
 #include "MultilevelPointer.h"
 #include "CoopCheckpoint.h"
@@ -34,12 +35,6 @@ static constexpr uint32_t kTickReadJitter      = 2;  // the tick is read on two 
 static constexpr uint64_t kPauseSettleMs       = 100; // without a new tick, before the game counts as paused
 static constexpr uint64_t kMinHoldPauseMs      = 200;
 static constexpr uint64_t kMaxPrepareMs        = 5000; // for a player to prepare for a command
-
-// Reach's host kicks a client that made it halt too often or for too long. The allowed lag is counted in ticks and the
-// time on the sped-up clock, so at high game speed ordinary latency is enough to get a healthy client kicked.
-static constexpr int   kDefaultHaltMaxBudgetMs = 60000;
-static constexpr float kDefaultHaltCountDecay  = 1.0f / 6.0f; // per second
-static constexpr float kSpedUpHaltCountDecay   = 1000.0f;     // clears the count between two halts
 
 static constexpr size_t   kMaxChatUsers        = 64;
 static constexpr size_t   kMaxGamertagLength   = 64;
@@ -141,8 +136,11 @@ private:
 
 	std::shared_ptr<MultilevelPointer> chatManagerGlobal;
 	std::shared_ptr<MultilevelPointer> chatPumpFunction;
-	std::shared_ptr<MultilevelPointer> haltMaxBudget;
-	std::shared_ptr<MultilevelPointer> haltCountDecay;
+
+	// The host of these games stops for a client that lagged for a second, then allows it much less lag than before. That
+	// second runs on the sped-up clock, so changing the speed is enough to trigger it, and the lower limit then makes the
+	// host halt over and over until it kicks the client.
+	std::vector<std::unique_ptr<ModulePatch>> catchUpHaltPatches;
 
 	std::unique_ptr<ModuleMidHook> pumpHook;
 	std::unique_ptr<ScopedCallback<GameTickEvent>> gameTickCallback;
@@ -174,7 +172,6 @@ private:
 	uint64_t nextPingSeq = unixTimeMs();
 
 	uint64_t lastStatusMs = 0;
-	bool haltLimitsRaised = false;
 
 	// Network thread only.
 	PacketChannel packetChannel;
@@ -206,29 +203,14 @@ private:
 			(uintptr_t)mbi.BaseAddress + mbi.RegionSize - (uintptr_t)p >= len;
 	}
 
-	// Runs every frame because Reach resets the limits whenever its module is reloaded.
-	void updateHaltLimits(double speed)
+	void updateCatchUpHaltPatches()
 	{
-		if (getCurrentGame() != GameState(GameState::Value::HaloReach)) { return; }
-
-		uintptr_t maxBudgetAddress, countDecayAddress;
-		if (!haltMaxBudget ->resolve(&maxBudgetAddress))  { return; }
-		if (!haltCountDecay->resolve(&countDecayAddress)) { return; }
-
-		int*   maxBudgetMs = (int*)maxBudgetAddress;
-		float* countDecay  = (float*)countDecayAddress;
-
-		bool  isSpedUp          = speed > 1.0;
-		int   wantedMaxBudgetMs = isSpedUp ? (int)(kDefaultHaltMaxBudgetMs * std::min(speed, 1000.0)) : kDefaultHaltMaxBudgetMs;
-		float wantedCountDecay  = isSpedUp ? kSpedUpHaltCountDecay : kDefaultHaltCountDecay;
-		if (*maxBudgetMs == wantedMaxBudgetMs && *countDecay == wantedCountDecay) { return; }
-
-		bool hasDefaults = *maxBudgetMs == kDefaultHaltMaxBudgetMs && *countDecay == kDefaultHaltCountDecay;
-		if (!hasDefaults && !haltLimitsRaised) { return; }
-
-		*maxBudgetMs     = wantedMaxBudgetMs;
-		*countDecay      = wantedCountDecay;
-		haltLimitsRaised = isSpedUp;
+		for (const auto& patch : catchUpHaltPatches)
+		{
+			// ModulePatch probes an uninitialized address when its module is not loaded
+			if (!ModuleCache::isModuleInCache(patch->getAssociatedModule())) { continue; }
+			patch->setWantsToBeAttached(settings->speedhackToggle->GetValue());
+		}
 	}
 
 	uint64_t resolveOwnNetId(void* mgr)
@@ -1199,7 +1181,7 @@ private:
 
 		uint32_t tick = readMissionTick();
 		trackTick(tick);
-		updateHaltLimits(isSyncOn() ? getGameSpeed() : 1.0);
+		updateCatchUpHaltPatches();
 		updateGamertags();
 		cancelUnansweredAsk();
 		updateCoopState(tick);
@@ -1268,8 +1250,12 @@ public:
 
 		chatManagerGlobal = ptr->getData<std::shared_ptr<MultilevelPointer>>(nameof(chatManagerGlobal));
 		chatPumpFunction  = ptr->getData<std::shared_ptr<MultilevelPointer>>(nameof(chatPumpFunction));
-		haltMaxBudget     = ptr->getData<std::shared_ptr<MultilevelPointer>>(nameof(haltMaxBudget) , GameState(GameState::Value::HaloReach));
-		haltCountDecay    = ptr->getData<std::shared_ptr<MultilevelPointer>>(nameof(haltCountDecay), GameState(GameState::Value::HaloReach));
+		for (GameState game : { GameState::Value::HaloReach, GameState::Value::Halo4 })
+		{
+			auto catchUpHaltFunction = ptr->getData<std::shared_ptr<MultilevelPointer>>(nameof(catchUpHaltFunction), game);
+			auto catchUpHaltCode     = ptr->getVectorData<byte>(nameof(catchUpHaltCode), game);
+			catchUpHaltPatches.push_back(ModulePatch::make(game.toModuleName(), catchUpHaltFunction, *catchUpHaltCode));
+		}
 
 		instance = this;
 		pumpHook = ModuleMidHook::make(L"main", chatPumpFunction, (safetyhook::MidHookFn)&pumpHookFn, true);
@@ -1289,7 +1275,6 @@ public:
 		instance = nullptr;
 		pumpHook->setWantsToBeAttached(false);
 		Sleep(150); // let an in-flight hook finish before we unmap
-		updateHaltLimits(1.0);
 		setCoopState(false, false);
 		setPauseLocked(false);
 		settings->coopSyncToggle->SetInputLocked(false);
