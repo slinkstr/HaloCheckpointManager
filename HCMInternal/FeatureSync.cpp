@@ -108,6 +108,8 @@ private:
 	{
 		std::shared_ptr<GameTickEventHook> gameTickEventHook;
 		std::shared_ptr<MultilevelPointer> tickCounter;
+		std::shared_ptr<MultilevelPointer> firstPlayerDatum; // null without a known player record layout
+		int64_t firstPlayerNetIdOffset = 0;                  // from firstPlayerDatum
 	};
 
 	static inline const std::map<SyncedCommandType, SyncedCommandInfo> syncedCommands =
@@ -379,21 +381,44 @@ private:
 		return peers.empty() && std::all_of(otherPlayers.begin(), otherPlayers.end(), [this](const SessionPlayer& player) { return playersAtMenu.contains(player.tag); });
 	}
 
-	void updateCoopState()
+	// The first player record belongs to the host on every PC. Returns nullopt when it cannot be told.
+	std::optional<bool> isHosting() const
 	{
-		bool isInCoop;
-		{
-			std::lock_guard<std::mutex> lock(stateMutex);
-			isInCoop = isSyncOn() && !isAloneInMission();
-		}
-		setCoopState(isInCoop);
+		auto game = syncedGames.find(getCurrentGame());
+		if (game == syncedGames.end() || !game->second.firstPlayerDatum || ownNetId == 0) { return std::nullopt; }
+
+		uintptr_t datumAddress;
+		if (!game->second.firstPlayerDatum->resolve(&datumAddress)) { return std::nullopt; }
+
+		uint64_t hostNetId = 0;
+		if (!MultilevelPointerSpecialisation::Resolved((void*)(datumAddress + game->second.firstPlayerNetIdOffset)).readData(&hostNetId)) { return std::nullopt; }
+		if (hostNetId == 0) { return std::nullopt; }
+		return hostNetId == ownNetId;
 	}
 
-	void setCoopState(bool isInCoop)
+	void updateCoopState(uint32_t tick)
 	{
-		settings->isInCoop->store(isInCoop);
-		settings->GUIShowingPausesGame   ->SetInputLocked(isInCoop);
-		settings->consoleCommandPauseGame->SetInputLocked(isInCoop);
+		bool isAlone;
+		{
+			std::lock_guard<std::mutex> lock(stateMutex);
+			isAlone = isAloneInMission();
+		}
+		setCoopState(isSyncOn() && !isAlone, tick != 0 && !isAlone && isHosting() == false);
+	}
+
+	// The host does not stop right away when a client pauses, and Reach kicks the client after a while.
+	void setCoopState(bool isInCoop, bool isClient)
+	{
+		if (settings->isCoopClient->exchange(isClient) != isClient) { PLOG_INFO << "[Co-op sync] playing as a co-op client: " << isClient; }
+		settings->isInCoop          ->store(isInCoop);
+		settings->advanceTicksLocked->store(isClient);
+		settings->GUIShowingPausesGame   ->SetInputLocked(isInCoop || isClient);
+		settings->consoleCommandPauseGame->SetInputLocked(isInCoop || isClient);
+		settings->togglePause            ->SetInputLocked(isClient);
+
+		if (!isClient || !settings->togglePause->GetValue()) { return; }
+		settings->togglePause->ApplyValue(false);
+		showMessage("Pause turned off, only the host can pause.");
 	}
 
 	// Greys out everything trySync would refuse because of a command that is still pending.
@@ -1017,7 +1042,7 @@ private:
 		trackTick(tick);
 		updateHaltLimits(isSyncOn() ? getGameSpeed() : 1.0);
 		updateOtherPlayers();
-		updateCoopState();
+		updateCoopState(tick);
 		turnOffTogglesOnEntry();
 		updateTickSubscription();
 		updateStatus(tick);
@@ -1143,6 +1168,20 @@ public:
 				PLOG_ERROR << std::format("[Co-op sync] {} cannot sync: {}", GameState(game).toString(), ex.what());
 			}
 		}
+		for (auto& [game, syncedGame] : syncedGames)
+		{
+			try
+			{
+				auto netIdOffset = *ptr->getData<std::shared_ptr<int64_t>>("playerRecordNetIdOffset", GameState(game));
+				auto datumOffset = *ptr->getData<std::shared_ptr<int64_t>>("playerRecordDatumOffset", GameState(game));
+				syncedGame.firstPlayerDatum       = ptr->getData<std::shared_ptr<MultilevelPointer>>("playerDatum", GameState(game));
+				syncedGame.firstPlayerNetIdOffset = netIdOffset - datumOffset;
+			}
+			catch (HCMInitException& ex)
+			{
+				PLOG_INFO << std::format("[Co-op sync] {} cannot tell who the host is: {}", GameState(game).toString(), ex.what());
+			}
+		}
 		if (syncedGames.empty()) { throw HCMInitException("no game tick hook available"); }
 
 		buildSyncedSettings();
@@ -1201,7 +1240,7 @@ public:
 		chatFilterHook->setWantsToBeAttached(false);
 		Sleep(150); // let the drain thread and in-flight hooks finish before we unmap
 		updateHaltLimits(1.0);
-		setCoopState(false);
+		setCoopState(false, false);
 		settings->coopSyncToggle->SetInputLocked(false);
 		for (const auto& [name, setting] : syncedSettings) { setting.setLocked(false); }
 		for (const auto& [name, action] : syncedActions)   { action.isLocked->store(false); }

@@ -175,7 +175,7 @@ private:
 
 				case GUIElementEnum::togglePauseGUI:
 					return std::optional<std::shared_ptr<IGUIElement>>(std::make_shared<GUISimpleToggle<true>>
-						(game, ToolTipCollection("Pauses the game simulation"), RebindableHotkeyEnum::togglePause, "Pause game", settings->togglePause));
+						(game, ToolTipCollection("Pauses the game simulation.\nIn co-op only the host can pause."),RebindableHotkeyEnum::togglePause, "Pause game", settings->togglePause));
 
 				case GUIElementEnum::togglePauseSettingsSubheading:
 					return std::optional<std::shared_ptr<IGUIElement>>(std::make_shared<GUISubHeading<false>>
@@ -189,7 +189,7 @@ private:
 
 				case GUIElementEnum::advanceTicksGUI:
 					return std::optional<std::shared_ptr<IGUIElement>>(std::make_shared<GUIAdvanceTicks<true>>
-						(game, ToolTipCollection("Advances the game simulation by x ticks while the game is paused"), RebindableHotkeyEnum::advanceTicks, settings->advanceTicksEvent, settings->advanceTicksCount));
+						(game, ToolTipCollection("Advances the game simulation by x ticks while the game is paused.\nIn co-op only the host can use this."), RebindableHotkeyEnum::advanceTicks, settings->advanceTicksEvent, settings->advanceTicksCount, settings->advanceTicksLocked));
 
 					case GUIElementEnum::pauseAlsoBlocksInputGUI:
 						return std::optional<std::shared_ptr<IGUIElement>>(std::make_shared<GUISimpleToggle<false>>

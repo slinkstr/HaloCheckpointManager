@@ -78,6 +78,7 @@ private:
 				return;
 			}
 
+			if (*settings->advanceTicksLocked) { return; }
 
 			advanceTicksCount = settings->advanceTicksCount->GetValue();
 			mGameTickEventCallback = gameTickEventHook->getGameTickEvent()->subscribe([this](uint32_t i) {onGameTickEvent(i); });

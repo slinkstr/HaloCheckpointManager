@@ -304,7 +304,7 @@ void HCMInternalGUI::onGUIShowingBlocksGameInputChanged(bool& newval)
 
 void HCMInternalGUI::updatePauseGameRequest()
 {
-	bool shouldPause = m_WindowOpen && mSettings->GUIShowingPausesGame->GetValue() && !*mSettings->isInCoop;
+	bool shouldPause = m_WindowOpen && mSettings->GUIShowingPausesGame->GetValue() && !*mSettings->isInCoop && !*mSettings->isCoopClient;
 	if (!shouldPause)
 	{
 		pauseGameRequest.reset();

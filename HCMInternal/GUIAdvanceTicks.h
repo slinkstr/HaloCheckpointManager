@@ -9,12 +9,13 @@ class GUIAdvanceTicks : public IGUIElement {
 private:
 	std::weak_ptr<ActionEvent> mEventToFireWeak;
 	std::weak_ptr<BinarySetting<int>> mBoundIntWeak;
+	std::shared_ptr<std::atomic<bool>> mIsLocked;
 	std::vector<std::thread> mFireEventThreads;
 public:
 
 
-	GUIAdvanceTicks(GameState implGame, ToolTipCollection tooltip, std::optional<RebindableHotkeyEnum> hotkey, std::weak_ptr<ActionEvent> eventToFire, std::weak_ptr<BinarySetting<int>> boundInt)
-		: IGUIElement(implGame, hotkey, tooltip),  mEventToFireWeak(eventToFire), mBoundIntWeak(boundInt)
+	GUIAdvanceTicks(GameState implGame, ToolTipCollection tooltip, std::optional<RebindableHotkeyEnum> hotkey, std::weak_ptr<ActionEvent> eventToFire, std::weak_ptr<BinarySetting<int>> boundInt, std::shared_ptr<std::atomic<bool>> isLocked)
+		: IGUIElement(implGame, hotkey, tooltip),  mEventToFireWeak(eventToFire), mBoundIntWeak(boundInt), mIsLocked(isLocked)
 	{
 		PLOG_VERBOSE << "Constructing GUIAdvanceTicks";
 		this->currentHeight = GUIFrameHeightWithSpacing;
@@ -44,12 +45,14 @@ public:
 			ImGui::SameLine();
 		}
 
+		ImGui::BeginDisabled(*mIsLocked);
 		if (ImGui::Button("Advance"))
 		{
 			PLOG_VERBOSE << "GUISimplebutton (" << getName() << ") firing event";
 			auto& newThread = mFireEventThreads.emplace_back(std::thread([mEvent = mEventToFire]() {mEvent->operator()(); }));
 			newThread.detach();
 		}
+		ImGui::EndDisabled();
 		renderTooltip();
 		DEBUG_GUI_HEIGHT;
 		ImGui::SameLine();

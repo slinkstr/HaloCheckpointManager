@@ -97,7 +97,7 @@ private:
 
 
 					opScRqst pauseRequest = std::nullopt;
-					if (settings->consoleCommandPauseGame->GetValue() && !*settings->isInCoop && pauseGameOptionalWeak.has_value())
+					if (settings->consoleCommandPauseGame->GetValue() && !*settings->isInCoop && !*settings->isCoopClient && pauseGameOptionalWeak.has_value())
 					{
 						lockOrThrow(pauseGameOptionalWeak.value(), pauseGame);
 						pauseRequest = pauseGame->makeScopedRequest();

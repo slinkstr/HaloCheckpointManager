@@ -83,6 +83,8 @@ public:
 	std::shared_ptr<SyncedCommandEvent>        syncedCommandEvent        = std::make_shared<SyncedCommandEvent>();
 	std::shared_ptr<std::atomic<uint64_t>> localPlayerNetId = std::make_shared<std::atomic<uint64_t>>(0); // 0 until FeatureSync finds it
 	std::shared_ptr<std::atomic<bool>> isInCoop = std::make_shared<std::atomic<bool>>(false); // set by FeatureSync
+	std::shared_ptr<std::atomic<bool>> isCoopClient = std::make_shared<std::atomic<bool>>(false); // set by FeatureSync, also while sync is off. Never true in Halo 1, where the host is not known
+	std::shared_ptr<std::atomic<bool>> advanceTicksLocked = std::make_shared<std::atomic<bool>>(false);
 	std::shared_ptr<SharedCoopSyncStatus> coopSyncStatus = std::make_shared<SharedCoopSyncStatus>();
 	// true while FeatureSync cannot accept the matching request
 	std::shared_ptr<std::atomic<bool>> forceCheckpointLocked     = std::make_shared<std::atomic<bool>>(false);
