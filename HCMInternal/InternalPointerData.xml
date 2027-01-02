@@ -1601,8 +1601,9 @@
 	</VersionedEntry>
 
 	<!--confirm that it works on all levels. runs in cutscenes. reverts on all reverts.-->
-	<!--ODST: game state base, then the tick's offset in it. must also advance on a co-op client.
-	base: 0x28 behind checkpointLocation1. tick: scan nw "49 8b 14 1e ff 42 0c", bp on the inc, rdx+C is its address. subtract the base-->
+	<!--ODST: game state base, then the offset in it of the copy the game makes of its tick. must also advance on a co-op client.
+	the tick itself only goes up after the tick hook has run.
+	base: 0x28 behind checkpointLocation1. copy: scan nw "8b 48 0c 48 8d 42 01 89 8a 40 01 00 00", bp on the last mov, rdx+140 is its address. subtract the base-->
 	<VersionedEntry Name="tickCounter" Type="MultilevelPointer::ModuleOffset">
 		<Version Version="1.3272.0.0" Game="Halo1">
 			<Module>halo1.dll</Module>
@@ -1700,7 +1701,7 @@
 			<Module>halo3odst.dll</Module>
 			<Offsets>
 				<Offset>0x220EE08</Offset>
-				<Offset>0x4803A0</Offset>
+				<Offset>0x7AFC70</Offset>
 			</Offsets>
 		</Version>
 
