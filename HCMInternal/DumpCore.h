@@ -17,6 +17,8 @@
 class DumpCore : public IOptionalCheat
 {
 private:
+	static constexpr std::chrono::milliseconds kForcedSaveTimeout{ 1000 };
+
 	// which game is this implementation for
 	GameState mGame;
 
@@ -31,6 +33,37 @@ private:
 	std::weak_ptr<ISharedMemory> sharedMemWeak;
 	std::weak_ptr<ModalDialogRenderer> modalDialogsWeak;
 	std::weak_ptr<SettingsStateAndEvents> settingsWeak;
+
+	static std::optional<std::filesystem::file_time_type> getWriteTime(const std::filesystem::path& path)
+	{
+		std::error_code error;
+		auto writeTime = std::filesystem::last_write_time(path, error);
+		if (error) { return std::nullopt; }
+		return writeTime;
+	}
+
+	static bool isBeingWritten(const std::filesystem::path& path)
+	{
+		// not sharing write access makes this fail while the game still has the file open for writing
+		HANDLE file = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+		if (file == INVALID_HANDLE_VALUE) { return true; }
+		CloseHandle(file);
+		return false;
+	}
+
+	// Forcing a core save only sets a flag, the game writes the file later.
+	static void forceCoreSave(const std::filesystem::path& path, ActionEvent& forceCoreSaveEvent) // throws HCMRuntimes
+	{
+		auto previousWriteTime = getWriteTime(path);
+		forceCoreSaveEvent();
+
+		auto deadline = std::chrono::steady_clock::now() + kForcedSaveTimeout;
+		while (getWriteTime(path) == previousWriteTime || isBeingWritten(path))
+		{
+			if (std::chrono::steady_clock::now() > deadline) { throw HCMRuntimeException("Dump cancelled, the game did not write the forced core save. If it is paused, unpause it and dump again."); }
+			Sleep(1);
+		}
+	}
 
 	// primary event callback
 	void onDump()
@@ -52,11 +85,11 @@ private:
 
 
 
-			// generate a default checkpoint name
+			// generate a default core save name
 			SYSTEMTIME t;
 			GetSystemTime(&t);
 			std::string coreSaveName = std::format(
-				"Checkpoint_{:04}{:02}{:02}_{:02}{:02}{:02}",
+				"CoreSave_{:04}{:02}{:02}_{:02}{:02}{:02}",
 				t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond);
 
 			// ask the user what they want to call it, if they want that
@@ -70,13 +103,18 @@ private:
 				coreSaveName = std::get<std::string>(modalReturn); // get the name the user set
 			}
 
+			// get filepath to coresave folder
+			std::string coreSaveInjectLocation = std::filesystem::current_path().string();
+			PLOG_VERBOSE << "MCC working directory: " << coreSaveInjectLocation;
+			coreSaveInjectLocation += "\\core\\core.bin";
+			PLOG_VERBOSE << "Core save inject location: " << coreSaveInjectLocation;
+
 			// Automatically force coresave beforehand if user wants that
 			if (settings->dumpCoreForcesSave->GetValue())
 			{
-				settings->forceCoreSaveEvent->operator()();
-				Sleep(10);
+				forceCoreSave(coreSaveInjectLocation, *settings->forceCoreSaveEvent);
 			}
-			
+
 
 			constexpr int minimumFileLength = 10000;
 			auto currentSaveFolder = sharedMem->getDumpInfo(mGame);
@@ -85,12 +123,6 @@ private:
 			auto dumpPath = currentSaveFolder.selectedFolderPath + "\\" + coreSaveName + ".bin";
 			PLOG_DEBUG << "dump path: " << dumpPath;
 
-
-			// get filepath to coresave folder
-			std::string coreSaveInjectLocation = std::filesystem::current_path().string();
-			PLOG_VERBOSE << "MCC working directory: " << coreSaveInjectLocation;
-			coreSaveInjectLocation += "\\core\\core.bin";
-			PLOG_VERBOSE << "Core save inject location: " << coreSaveInjectLocation;
 
 			if (!fileExists(coreSaveInjectLocation)) throw HCMRuntimeException(std::format("No core save existed at path: {}\nYou may need to force a core save first, or correct the core save folder path in the settings.", coreSaveInjectLocation));
 
@@ -117,7 +149,7 @@ private:
 			std::copy(std::begin(versionString), std::end(versionString), std::end(checkpointData) - 10);
 
 			// setup file stream and write
-			std::ofstream dumpFile(str_to_wstr(dumpPath), std::ios::binary); // convert to wstr to handle unicode characters like 'á' etc
+			std::ofstream dumpFile(str_to_wstr(dumpPath), std::ios::binary); // convert to wstr to handle unicode characters
 			dumpFile.exceptions(std::ofstream::badbit); // we want exceptions
 
 			if (!dumpFile) throw HCMRuntimeException(std::format("Could not create file at location: {},\nare there naughty characters in your core save name?", dumpPath));
@@ -144,10 +176,10 @@ private:
 
 
 public:
-	DumpCore(GameState game, IDIContainer& dicon) 
+	DumpCore(GameState game, IDIContainer& dicon)
 		: mGame(game),
 		mDumpCoreEventCallback(dicon.Resolve<SettingsStateAndEvents>().lock()->dumpCoreEvent, [this]() { onDump(); }),
-		getMCCVerWeak(dicon.Resolve<IGetMCCVersion>()), 
+		getMCCVerWeak(dicon.Resolve<IGetMCCVersion>()),
 		mccStateHookWeak(dicon.Resolve<IMCCStateHook>()),
 		sharedMemWeak(dicon.Resolve<ISharedMemory>()),
 		runtimeExceptions(dicon.Resolve<RuntimeExceptionHandler>()),
