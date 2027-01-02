@@ -20,6 +20,7 @@
 class DumpCheckpoint : public IOptionalCheat {
 private:
 	static constexpr uint32_t kMaxForcedCheckpointTicks = 60;
+	static constexpr DWORD    kForcedCheckpointWaitMs   = 100; // for MCC versions without tick hook data, a tick takes up to 33 ms
 
 	struct Dump
 	{
@@ -58,7 +59,7 @@ private:
 
 	std::mutex pendingDumpMutex;
 	std::optional<PendingDump> pendingDump;
-	std::jthread coopWriteThread; // only used with pendingDumpMutex locked
+	std::jthread writeThread; // only used with pendingDumpMutex locked
 
 	// event callbacks, destroyed first because they use everything above
 	std::unique_ptr<ScopedCallback<GameTickEvent>> gameTickCallback;
@@ -105,14 +106,7 @@ private:
 				checkpointName = std::get<std::string>(modalReturn); // get the name the user set
 			}
 
-			// Automatically force checkpoint beforehand if user wants that
-			if (settings->dumpCheckpointForcesSave->GetValue())
-			{
-				settings->forceCheckpointEvent->operator()();
-				Sleep(10);
-			}
-
-			saveCheckpoint(readCheckpoint(), { checkpointName, sharedMem->getDumpInfo(mImplGame) });
+			startDump({ checkpointName, sharedMem->getDumpInfo(mImplGame) }, settings->dumpCheckpointForcesSave->GetValue());
 		}
 		catch (HCMRuntimeException ex)
 		{
@@ -128,20 +122,30 @@ private:
 		auto command = CoopCheckpoint::DumpCommand::fromSyncedCommand(syncedCommand);
 		if (!command) { throw HCMRuntimeException("Bad dump command"); }
 		lockOrThrow(sharedMemWeak, sharedMem);
-		Dump dump{ makeCheckpointName(command->time) + "_coop", sharedMem->getDumpInfo(mImplGame), command->id };
+		startDump({ makeCheckpointName(command->time) + "_coop", sharedMem->getDumpInfo(mImplGame), command->id }, command->forcesCheckpoint);
+	}
 
+	void startDump(const Dump& dump, bool forcesCheckpoint) // throws HCMRuntimes
+	{
 		std::lock_guard<std::mutex> lock(pendingDumpMutex);
-		if (!command->forcesCheckpoint)
+		if (!forcesCheckpoint)
 		{
 			startWriting(readCheckpoint(), dump);
 			return;
 		}
-		if (pendingDump) { throw HCMRuntimeException("the previous dump is still waiting for its checkpoint"); }
-		if (!gameTickEventHookOptionalWeak) { throw HCMRuntimeException("cannot tell when the forced checkpoint is done"); }
-		lockOrThrow(gameTickEventHookOptionalWeak.value(), gameTickEventHook);
+		if (pendingDump) { throw HCMRuntimeException("The previous dump is still waiting for its checkpoint"); }
 		lockOrThrow(settingsWeak, settings);
 
-		pendingDump      = PendingDump{ dump, readCheckpoint(), gameTickEventHook->getCurrentGameTick() };
+		if (!gameTickEventHookOptionalWeak)
+		{
+			settings->forceCheckpointEvent->operator()();
+			Sleep(kForcedCheckpointWaitMs);
+			startWriting(readCheckpoint(), dump);
+			return;
+		}
+		lockOrThrow(gameTickEventHookOptionalWeak.value(), gameTickEventHook);
+
+		pendingDump      =PendingDump{ dump, readCheckpoint(), gameTickEventHook->getCurrentGameTick() };
 		gameTickCallback = gameTickEventHook->getGameTickEvent()->subscribe([this](uint32_t tick) { onGameTick(tick); });
 		settings->forceCheckpointEvent->operator()();
 	}
@@ -198,7 +202,7 @@ private:
 
 	void startWriting(std::vector<byte> checkpointData, const Dump& dump)
 	{
-		coopWriteThread = std::jthread([this, checkpointData = std::move(checkpointData), dump]() mutable
+		writeThread = std::jthread([this, checkpointData = std::move(checkpointData), dump]() mutable
 			{
 				try
 				{
