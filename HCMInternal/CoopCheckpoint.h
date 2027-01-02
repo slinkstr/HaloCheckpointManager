@@ -37,6 +37,16 @@ namespace CoopCheckpoint
 		return id;
 	}
 
+	inline std::optional<std::string> readFileId(const std::filesystem::path& path)
+	{
+		std::vector<byte> fileEnd(kIdLength + kVersionFieldLength);
+		std::ifstream file(path, std::ios::binary);
+		file.seekg(-(std::streamoff)fileEnd.size(), std::ios::end);
+		file.read((char*)fileEnd.data(), fileEnd.size());
+		if (!file) { return std::nullopt; }
+		return readId(fileEnd);
+	}
+
 	inline bool tryWriteId(std::vector<byte>& checkpointData, const std::string& id)
 	{
 		auto start = checkpointData.begin() + getIdOffset(checkpointData);
@@ -90,6 +100,22 @@ namespace CoopCheckpoint
 			auto forcesCheckpoint = WireValue::fromText<bool>(command.args[2]);
 			if (!isValidId(command.args[0]) || !time || !forcesCheckpoint) { return std::nullopt; }
 			return DumpCommand{ command.args[0], *time, *forcesCheckpoint };
+		}
+	};
+
+	struct InjectCommand
+	{
+		std::string id;
+		bool forcesRevert;
+
+		SyncedCommand toSyncedCommand() const { return SyncedCommand::make(SyncedCommandType::injectCheckpoint, id, forcesRevert); }
+
+		static std::optional<InjectCommand> fromSyncedCommand(const SyncedCommand& command)
+		{
+			if (command.type != SyncedCommandType::injectCheckpoint || command.args.size() != 2) { return std::nullopt; }
+			auto forcesRevert = WireValue::fromText<bool>(command.args[1]);
+			if (!isValidId(command.args[0]) || !forcesRevert) { return std::nullopt; }
+			return InjectCommand{ command.args[0], *forcesRevert };
 		}
 	};
 }

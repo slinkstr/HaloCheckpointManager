@@ -81,6 +81,8 @@ public:
 	// fired by cheats; FeatureSync routes the first to the second
 	std::shared_ptr<SyncedCommandRequestEvent> syncedCommandRequestEvent = std::make_shared<SyncedCommandRequestEvent>();
 	std::shared_ptr<SyncedCommandEvent>        syncedCommandEvent        = std::make_shared<SyncedCommandEvent>();
+	// fired when another player wants to send a command that every player has to prepare first, never on a game thread
+	std::shared_ptr<PrepareSyncedCommandEvent> prepareSyncedCommandEvent = std::make_shared<PrepareSyncedCommandEvent>();
 	std::shared_ptr<std::atomic<uint64_t>> localPlayerNetId = std::make_shared<std::atomic<uint64_t>>(0); // 0 until FeatureSync finds it
 	std::shared_ptr<std::atomic<bool>> isInCoop = std::make_shared<std::atomic<bool>>(false); // set by FeatureSync
 	std::shared_ptr<std::atomic<bool>> isCoopClient = std::make_shared<std::atomic<bool>>(false); // set by FeatureSync, also while sync is off. Never true in Halo 1, where the host is not known
@@ -96,6 +98,7 @@ public:
 	std::shared_ptr<std::atomic<bool>> setPlayerHealthLocked     = std::make_shared<std::atomic<bool>>(false);
 	std::shared_ptr<std::atomic<bool>> switchBSPLocked           = std::make_shared<std::atomic<bool>>(false);
 	std::shared_ptr<std::atomic<bool>> dumpCheckpointLocked      = std::make_shared<std::atomic<bool>>(false);
+	std::shared_ptr<std::atomic<bool>> injectCheckpointLocked    = std::make_shared<std::atomic<bool>>(false);
 	const std::map<SkullEnum, std::shared_ptr<std::atomic<bool>>> skullLocks = []
 		{
 			std::map<SkullEnum, std::shared_ptr<std::atomic<bool>>> locks;

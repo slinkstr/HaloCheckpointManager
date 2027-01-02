@@ -289,7 +289,7 @@ private:
 
 				case GUIElementEnum::injectCheckpointGUI:
 					return std::optional<std::shared_ptr<IGUIElement>>(std::make_shared<GUISimpleButton<true>>
-						(game, ToolTipCollection("Injects the selected checkpoint into the games memory in place of your last actual checkpoint"), RebindableHotkeyEnum::injectCheckpoint, "Inject Checkpoint", settings->injectCheckpointEvent));
+						(game, ToolTipCollection("Injects the selected checkpoint into the games memory in place of your last actual checkpoint.\nIn co-op every player injects their own file of it, so it has to be a checkpoint that was dumped together."), RebindableHotkeyEnum::injectCheckpoint, "Inject Checkpoint", settings->injectCheckpointEvent, settings->injectCheckpointLocked));
 
 				case GUIElementEnum::injectCheckpointSettingsSubheading:
 					return std::optional<std::shared_ptr<IGUIElement>>(std::make_shared<GUISubHeading<false>>

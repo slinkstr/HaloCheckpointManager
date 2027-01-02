@@ -12,6 +12,8 @@
 //   EXEC|cmd|<eventName>              fires an ActionEvent at the target tick
 //   EXEC|set|<name>|<value>[|<name>|<value>..]  writes settings at the target tick
 //   EXEC|<SyncedCommandType>|<args..> runs a cheat on the target the sender worked out
+//   ASK|<command>                     asks every player to prepare for a command, which is sent once all of them are ready
+//   READY|<tag>:<seq>|<0/1>           answers the ASK with that sender and seq
 
 static constexpr uint64_t kBeaconIntervalMs    = 5000;
 static constexpr uint64_t kStaleAfterMs        = 2 * kBeaconIntervalMs;
@@ -26,6 +28,7 @@ static constexpr double   kMinExecLeadSeconds  = 0.5; // in game time
 static constexpr uint32_t kDeliveryFraction    = 4; // the last quarter of the lead is kept for delivery to the peers
 static constexpr double   kMaxLeadSpeed        = 10; // the game cannot reach much higher speeds, and the delay would only grow
 static constexpr uint64_t kPauseSettleMs       = 100; // without a new tick, before the game counts as paused
+static constexpr uint64_t kMaxPrepareMs        = 5000; // for a peer to prepare for a command, without the delivery of the messages
 
 // Reach's host kicks a client that made it halt too often or for too long. The allowed lag is counted in ticks and the
 // time on the sped-up clock, so at high game speed ordinary latency is enough to get a healthy client kicked.
@@ -52,6 +55,14 @@ private:
 		bool wasSent = true;
 		uint64_t sendDeadlineMs = 0;   // both only for own commands sent while paused, where no tick passes to measure the time
 		uint64_t holdPauseUntilMs = 0;
+	};
+
+	struct PendingAsk
+	{
+		std::string command;
+		uint32_t seq;
+		std::set<uint32_t> unansweredTags;
+		uint64_t deadlineMs;
 	};
 
 	struct SeenSequences
@@ -106,6 +117,7 @@ private:
 		size_t argCount;
 		std::string lockName;
 		bool hasTarget; // the first argument is the target, and different targets can be pending together
+		bool needsPreparation = false; // every player has to say that it can run the command before it is scheduled
 	};
 
 	struct SyncedGame
@@ -118,17 +130,18 @@ private:
 
 	static inline const std::map<SyncedCommandType, SyncedCommandInfo> syncedCommands =
 	{
-		{ SyncedCommandType::teleport      , { "Force Teleport"   , 4, "teleport", true  } },
-		{ SyncedCommandType::teleportBy    , { "Force Teleport"   , 5, "teleport", true  } },
-		{ SyncedCommandType::launch        , { "Force Launch"     , 4, "launch"  , true  } },
-		{ SyncedCommandType::launchBy      , { "Force Launch"     , 4, "launch"  , true  } },
-		{ SyncedCommandType::health        , { "Set Player Health", 3, "health"  , true  } },
-		{ SyncedCommandType::skull         , { "Skull"            , 2, "skull"   , true  } },
-		{ SyncedCommandType::bsp           , { "Switch BSP"       , 1, "bsp"     , false } },
-		{ SyncedCommandType::bspSet        , { "Switch BSP Set"   , 1, "bsp"     , false } },
-		{ SyncedCommandType::bspLoad       , { "Load BSP"         , 1, "bsp"     , false } },
-		{ SyncedCommandType::bspUnload     , { "Unload BSP"       , 1, "bsp"     , false } },
-		{ SyncedCommandType::dumpCheckpoint, { "Dump Checkpoint"  , 3, "dump"    , false } },
+		{ SyncedCommandType::teleport        , { "Force Teleport"   , 4, "teleport", true        } },
+		{ SyncedCommandType::teleportBy      , { "Force Teleport"   , 5, "teleport", true        } },
+		{ SyncedCommandType::launch          , { "Force Launch"     , 4, "launch"  , true        } },
+		{ SyncedCommandType::launchBy        , { "Force Launch"     , 4, "launch"  , true        } },
+		{ SyncedCommandType::health          , { "Set Player Health", 3, "health"  , true        } },
+		{ SyncedCommandType::skull           , { "Skull"            , 2, "skull"   , true        } },
+		{ SyncedCommandType::bsp             , { "Switch BSP"       , 1, "bsp"     , false       } },
+		{ SyncedCommandType::bspSet          , { "Switch BSP Set"   , 1, "bsp"     , false       } },
+		{ SyncedCommandType::bspLoad         , { "Load BSP"         , 1, "bsp"     , false       } },
+		{ SyncedCommandType::bspUnload       , { "Unload BSP"       , 1, "bsp"     , false       } },
+		{ SyncedCommandType::dumpCheckpoint  , { "Dump Checkpoint"  , 3, "dump"    , false       } },
+		{ SyncedCommandType::injectCheckpoint, { "Inject Checkpoint", 2, "inject"  , false, true } },
 	};
 
 	std::weak_ptr<IMessagesGUI> messagesGUIWeak;
@@ -172,7 +185,7 @@ private:
 
 	std::atomic<bool> isClosing = false;
 
-	std::mutex stateMutex; // guards the twelve members below
+	std::mutex stateMutex; // guards the thirteen members below
 	uint32_t lastTick = 0;
 	uint64_t lastTickChangeMs = 0;
 	bool isEntryCheckPending = true;
@@ -185,6 +198,7 @@ private:
 	std::map<uint32_t, uint64_t> sentBeacons; // seq -> time queued, recent ones only
 	std::map<uint32_t, SeenSequences> seenSequences;
 	std::vector<PendingExec> pendingExec;
+	std::optional<PendingAsk> pendingAsk; // own one only
 
 	uint64_t lastHelloMs = 0;
 	uint64_t lastStatusMs = 0;
@@ -194,6 +208,8 @@ private:
 
 	using ChatSubmitFn = void(*)(void* mgr, uint64_t senderKey, uint32_t channel, const char* text, uint8_t flag);
 	ChatSubmitFn submitFn = nullptr;
+
+	std::jthread prepareThread; // destroyed first because it uses the members above
 
 	// IsBadReadPtr is unsafe here: its internal probe faults and MCC's vectored
 	// handler returns continue-execution, wedging the caller on the same
@@ -471,11 +487,12 @@ private:
 	{
 		std::map<std::string, std::shared_ptr<std::atomic<bool>>> locks
 		{
-			{ "teleport", settings.forceTeleportLocked   },
-			{ "launch"  , settings.forceLaunchLocked     },
-			{ "health"  , settings.setPlayerHealthLocked },
-			{ "bsp"     , settings.switchBSPLocked       },
-			{ "dump"    , settings.dumpCheckpointLocked  },
+			{ "teleport", settings.forceTeleportLocked    },
+			{ "launch"  , settings.forceLaunchLocked      },
+			{ "health"  , settings.setPlayerHealthLocked  },
+			{ "bsp"     , settings.switchBSPLocked        },
+			{ "dump"    , settings.dumpCheckpointLocked   },
+			{ "inject"  , settings.injectCheckpointLocked },
 		};
 		for (const auto& [skull, isLocked] : settings.skullLocks) { locks[std::format("skull|{}", magic_enum::enum_name(skull))] = isLocked; }
 		return locks;
@@ -494,6 +511,7 @@ private:
 			auto command = SyncedCommand::fromText(exec.command);
 			if (command && exec.senderTag == ownTag()) { pendingNames.insert(syncedCommands.at(command->type).lockName); }
 		}
+		if (pendingAsk) { pendingNames.merge(getAffectedNames(pendingAsk->command)); }
 
 		settings->coopSyncToggle->SetInputLocked(!pendingExec.empty()); // the other players will apply it too
 		for (const auto& [name, setting] : syncedSettings) { setting.setLocked(isEverythingLocked || pendingNames.contains(name)); }
@@ -760,7 +778,7 @@ private:
 			const auto& info = syncedCommands.at(syncedCommand->type);
 			const auto& args = syncedCommand->args;
 			if (syncedCommand->type == SyncedCommandType::skull) { return info.displayName + " " + args.at(0) + toOnOff(args.at(1)); }
-			if (syncedCommand->type == SyncedCommandType::dumpCheckpoint) { return info.displayName; }
+			if (syncedCommand->type == SyncedCommandType::dumpCheckpoint || syncedCommand->type == SyncedCommandType::injectCheckpoint) { return info.displayName; }
 			return info.hasTarget ? info.displayName : info.displayName + " " + args.at(0);
 		}
 
@@ -862,7 +880,8 @@ private:
 	{
 		if (auto syncedCommand = SyncedCommand::fromText(command))
 		{
-			if (syncedCommand->type == SyncedCommandType::dumpCheckpoint) { return CoopCheckpoint::DumpCommand::fromSyncedCommand(*syncedCommand).has_value(); }
+			if (syncedCommand->type == SyncedCommandType::dumpCheckpoint)   { return CoopCheckpoint::DumpCommand::fromSyncedCommand(*syncedCommand).has_value(); }
+			if (syncedCommand->type == SyncedCommandType::injectCheckpoint) { return CoopCheckpoint::InjectCommand::fromSyncedCommand(*syncedCommand).has_value(); }
 			return syncedCommand->args.size() == syncedCommands.at(syncedCommand->type).argCount;
 		}
 
@@ -978,7 +997,9 @@ private:
 			if (!isMenuReply) { replyIfAtMenu(); }
 			return;
 		}
-		if (command == "EXEC") { onExecMessage({ messageTick, tag, seq, arg }, tick); return; }
+		if (command == "EXEC")  { onExecMessage({ messageTick, tag, seq, arg }, tick); return; }
+		if (command == "ASK")   { onAskMessage(tag, seq, arg, tick); return; }
+		if (command == "READY") { onReadyMessage(tag, arg); return; }
 		PLOG_WARNING << "[Co-op sync] unknown cmd: " << cmd;
 	}
 
@@ -1016,10 +1037,102 @@ private:
 		showCommandMessage(exec.command, std::format(" from {}{}", senderName, toDelayText(exec.targetTick - tick)));
 	}
 
+	static bool needsPreparation(const std::string& command)
+	{
+		auto syncedCommand = SyncedCommand::fromText(command);
+		return syncedCommand && syncedCommands.at(syncedCommand->type).needsPreparation;
+	}
+
+	void onAskMessage(uint32_t tag, uint32_t seq, const std::string& command, uint32_t tick)
+	{
+		if (tick == 0) { PLOG_WARNING << "[Co-op sync] ASK outside a mission ignored: " << command; return; }
+		if (!isSupportedCommand(command) || !needsPreparation(command))
+		{
+			PLOG_WARNING << std::format("[Co-op sync] {:08x} asked for an unsupported command, HCM versions differ? {}", tag, command);
+			return;
+		}
+
+		std::string senderName;
+		{
+			std::lock_guard<std::mutex> lock(stateMutex);
+			senderName = playerName(tag);
+		}
+		prepareThread = std::jthread([this, tag, seq, command, senderName, game = getCurrentGame()]()
+			{
+				bool isReady = false;
+				try { settings->prepareSyncedCommandEvent->operator()(game, *SyncedCommand::fromText(command), isReady); }
+				catch (HCMRuntimeException& ex) { PLOG_ERROR << "[Co-op sync] prepare: " << ex.what(); }
+				catch (std::exception& ex)      { PLOG_ERROR << "[Co-op sync] prepare: " << ex.what(); }
+
+				PLOG_INFO << std::format("[Co-op sync] {} from {:08x} q{}, ready: {}", command, tag, seq, isReady);
+				if (!isReady) { showCommandMessage(command, std::format(" from {} is not possible, you don't have that checkpoint.", senderName)); }
+				queueSend(wire(std::format("READY|{:08x}:{}|{}", tag, seq, WireValue::toText(isReady))));
+			});
+	}
+
+	void askPeers(const std::string& command)
+	{
+		if (pendingAsk) { return; }
+
+		uint32_t seq        = nextSeq++;
+		uint64_t deadlineMs = realTimeMs() + (uint64_t)(getDeliverySeconds() * 1000) + kMaxPrepareMs;
+		pendingAsk = PendingAsk{ command, seq, {}, deadlineMs };
+		for (const auto& [tag, peer] : peers) { pendingAsk->unansweredTags.insert(tag); }
+		queueSend(wire("ASK|" + command, 0, seq));
+		updateInputLocks();
+		showCommandMessage(command, ": checking that everyone has it");
+	}
+
+	void onReadyMessage(uint32_t tag, const std::string& answer)
+	{
+		uint32_t askedTag = 0, askedSeq = 0, isReady = 0;
+		if (sscanf_s(answer.c_str(), "%x:%u|%u", &askedTag, &askedSeq, &isReady) != 3) { PLOG_WARNING << "[Co-op sync] malformed answer: " << answer; return; }
+
+		std::string command;
+		{
+			std::lock_guard<std::mutex> lock(stateMutex);
+			if (!pendingAsk || askedTag != ownTag() || askedSeq != pendingAsk->seq) { return; }
+			if (isReady != 1)
+			{
+				cancelAsk(std::format("{} doesn't have that checkpoint", playerName(tag)));
+				return;
+			}
+			pendingAsk->unansweredTags.erase(tag);
+			if (!pendingAsk->unansweredTags.empty()) { return; }
+
+			command = pendingAsk->command;
+			pendingAsk.reset();
+			updateInputLocks();
+		}
+		if (!trySync(command, true)) { showCommandMessage(command, " cancelled, nobody is left to sync with."); }
+	}
+
+	void cancelAsk(const std::string& reason)
+	{
+		showCommandMessage(pendingAsk->command, std::format(" cancelled, {}.", reason));
+		pendingAsk.reset();
+		updateInputLocks();
+	}
+
+	void cancelUnansweredAsk()
+	{
+		std::lock_guard<std::mutex> lock(stateMutex);
+		if (!pendingAsk || realTimeMs() <= pendingAsk->deadlineMs) { return; }
+
+		std::string names;
+		for (uint32_t tag : pendingAsk->unansweredTags) { names += (names.empty() ? "" : ", ") + playerName(tag); }
+		cancelAsk("no answer from " + names);
+	}
+
 	// Reverts and restarts rewind the tick counter, which would push a later command's target tick
 	// far into the future. A speed change shortens the real time left before the target tick.
 	static bool changesTickTiming(const PendingExec& exec)
 	{
+		if (auto syncedCommand = SyncedCommand::fromText(exec.command))
+		{
+			auto inject = CoopCheckpoint::InjectCommand::fromSyncedCommand(*syncedCommand);
+			return inject && inject->forcesRevert;
+		}
 		return exec.command == "cmd|forceRevertEvent"
 			|| exec.command == "cmd|forceDoubleRevertEvent"
 			|| exec.command == "cmd|forceMissionRestartEvent"
@@ -1090,6 +1203,7 @@ private:
 			playersAtMenu.clear();
 			byeSequences.clear();
 			pendingExec.clear();
+			pendingAsk.reset();
 		}
 		updateInputLocks();
 	}
@@ -1107,6 +1221,7 @@ private:
 		updateHaltLimits(isSyncOn() ? getGameSpeed() : 1.0);
 		updateOtherPlayers();
 		cancelUnsentWhilePaused();
+		cancelUnansweredAsk();
 		updateCoopState(tick);
 		turnOffPauseAsClient();
 		turnOffTogglesOnEntry();
@@ -1317,7 +1432,7 @@ public:
 	}
 
 	// Returns false when there is nobody to sync with and the caller should apply locally right away.
-	bool trySync(const std::string& command)
+	bool trySync(const std::string& command, bool isEveryoneReady = false)
 	{
 		if (!isSyncOn()) { return false; }
 
@@ -1345,6 +1460,11 @@ public:
 			if (std::any_of(pendingExec.begin(), pendingExec.end(), changesTickTiming))
 			{
 				showBlocked("revert, restart or speed change pending");
+				return true;
+			}
+			if (needsPreparation(command) && !isEveryoneReady)
+			{
+				askPeers(command);
 				return true;
 			}
 

@@ -49,17 +49,18 @@ namespace WireValue
 // The names are sent to other players as they are written here.
 enum class SyncedCommandType
 {
-	teleport,       // object, position
-	teleportBy,     // object, player it is relative to, offset
-	launch,         // object, velocity
-	launchBy,       // object, added velocity
-	health,         // object, health, shields
-	skull,          // SkullEnum name, on or off
-	bsp,            // index
-	bspSet,         // bits of the BSPs to load
-	bspLoad,        // index
-	bspUnload,      // index
-	dumpCheckpoint, // co-op checkpoint id, UTC time, force a checkpoint first or not
+	teleport,         // object, position
+	teleportBy,       // object, player it is relative to, offset
+	launch,           // object, velocity
+	launchBy,         // object, added velocity
+	health,           // object, health, shields
+	skull,            // SkullEnum name, on or off
+	bsp,              // index
+	bspSet,           // bits of the BSPs to load
+	bspLoad,          // index
+	bspUnload,        // index
+	dumpCheckpoint,   // co-op checkpoint id, UTC time, force a checkpoint first or not
+	injectCheckpoint, // co-op checkpoint id, force a revert afterwards or not
 };
 
 // A cheat whose target and values were worked out by the player who triggered it.
@@ -121,3 +122,4 @@ struct SyncedCommand
 
 using SyncedCommandRequestEvent = eventpp::CallbackList<void(GameState, const SyncedCommand&)>;
 using SyncedCommandEvent        = eventpp::CallbackList<void(GameState, const SyncedCommand&, bool& isHandled)>;
+using PrepareSyncedCommandEvent = eventpp::CallbackList<void(GameState, const SyncedCommand&, bool& isReady)>;
