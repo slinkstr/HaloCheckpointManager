@@ -160,6 +160,9 @@
     <ClInclude Include="SyncMessage.h">
       <Filter>Services</Filter>
     </ClInclude>
+    <ClInclude Include="SyncPlayer.h">
+      <Filter>Services</Filter>
+    </ClInclude>
     <ClInclude Include="SyncedCommand.h">
       <Filter>Services</Filter>
     </ClInclude>

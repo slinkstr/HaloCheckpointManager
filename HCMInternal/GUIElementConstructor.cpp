@@ -228,7 +228,6 @@ private:
 					(game, ToolTipCollection("Uses cheats together with other HCM users in co-op, without desyncing"), "Co-op", headerChildElements
 						{
 						createNestedElement(GUIElementEnum::coopSyncToggleGUI),
-						createNestedElement(GUIElementEnum::coopSyncHideChatMessagesGUI),
 						createNestedElement(GUIElementEnum::coopSyncStatusGUI),
 						}));
 
@@ -236,13 +235,9 @@ private:
 					return std::optional<std::shared_ptr<IGUIElement>>(std::make_shared<GUISimpleToggle<false>>
 						(game, ToolTipCollection("Applies cheats, checkpoints and reverts on every player's game at the same tick. Every player needs this on.\nWhile off, using them in co-op only changes your own game and desyncs the session."), std::nullopt, "Sync HCM in co-op", settings->coopSyncToggle));
 
-				case GUIElementEnum::coopSyncHideChatMessagesGUI:
-					return std::optional<std::shared_ptr<IGUIElement>>(std::make_shared<GUISimpleToggle<false>>
-						(game, ToolTipCollection("Hides the HCM messages that co-op sync sends through the game chat"), std::nullopt, "Hide co-op sync chat messages", settings->coopSyncHideChatMessages));
-
 				case GUIElementEnum::coopSyncStatusGUI:
 					return std::optional<std::shared_ptr<IGUIElement>>(std::make_shared<GUICoopSyncStatus>
-						(game, ToolTipCollection("Players in your session and whether HCM can sync with them.\nThe round trip is the highest of the last few measurements and includes MCC's text check."), settings->coopSyncStatus));
+						(game, ToolTipCollection("Players in your session and whether HCM can sync with them.\nThe round trip is the highest of the last few seconds."), settings->coopSyncStatus));
 
 
 			case GUIElementEnum::saveManagementHeadingGUI:

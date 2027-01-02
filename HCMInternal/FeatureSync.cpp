@@ -3,32 +3,39 @@
 #include "ModuleHook.h"
 #include "MultilevelPointer.h"
 #include "CoopCheckpoint.h"
+#include "PacketChannel.h"
+#include "SyncPlayer.h"
 
-// Protocol: HCM|v1|s<tag8>|q<seq>|t<tick>|<CMD>|<args..>
-//   HI[|<tag>:<seq>:<ms>..]           presence beacon, sent during a mission. Answers the last beacon of each peer:
-//                                     its seq and how long ago it arrived, so that peer can work out the round trip
-//   HI|menu                           reply to a beacon while at the main menu: the sender left the mission
-//   BYE                               sent during a mission when HCM closes or its co-op sync is turned off
-//   EXEC|cmd|<eventName>              fires an ActionEvent at the target tick
-//   EXEC|set|<name>|<value>[|<name>|<value>..]  writes settings at the target tick
-//   EXEC|<SyncedCommandType>|<args..> runs a cheat on the target the sender worked out
-//   ASK|<command>                     asks every player to prepare for a command, which is sent once all of them are ready
-//   READY|<tag>:<seq>|<0/1>           answers the ASK with that sender and seq
+// SyncMessage.h has the format of the messages. The commands in them:
+//   cmd|<eventName>                             fires an ActionEvent
+//   set|<name>|<value>[|<name>|<value>..]       writes settings
+//   <SyncedCommandType>|<args..>                runs a cheat on the target the sender worked out
 
-static constexpr uint64_t kBeaconIntervalMs    = 5000;
-static constexpr uint64_t kStaleAfterMs        = 2 * kBeaconIntervalMs;
+static constexpr uint64_t kPingIntervalMs        = 100;
+static constexpr uint64_t kUnknownPingIntervalMs = 2000; // to players whose HCM has not answered
+static constexpr uint64_t kMembersIntervalMs     = 250;
+static constexpr uint64_t kOffIntervalMs         = 10;
+static constexpr int      kOffCopies             = 3; // packets can get lost
+static constexpr int      kMaxRoundsWhileClosing = 200; // closing must not hang if sending fails
+static constexpr int      kMaxReadsPerRound      = 64;
+static constexpr int      kMaxReadsAtStart       = 100000;
+static constexpr uint64_t kFastCopyIntervalMs    = 10;
+static constexpr uint64_t kFastCopiesMs          = 200;
+static constexpr uint64_t kSlowCopyIntervalMs    = 100;
+static constexpr uint64_t kAskIntervalMs         = 100;
+
 static constexpr uint64_t kMenuSettleMs        = 3000; // the state can flicker while a mission loads
-static constexpr uint64_t kMenuReplyIntervalMs = 5000;
 static constexpr uint64_t kStatusIntervalMs    = 250;
-static constexpr uint32_t kByeWaitMs           = 500; // MCC checks the text before it sends, and the hooks hide the message until then
-static constexpr size_t   kRoundTripSamples    = 3;
-static constexpr double   kDefaultLeadSeconds  = 2;   // until the round trip to a peer is known
+static constexpr double   kDefaultLeadSeconds  = 2;   // until the round trip to a player is known
 static constexpr double   kRoundTripMultiplier = 1.25;
 static constexpr double   kMinExecLeadSeconds  = 0.5; // in game time
-static constexpr uint32_t kDeliveryFraction    = 4; // the last quarter of the lead is kept for delivery to the peers
+static constexpr double   kMaxTargetSeconds    = 4;   // how far ahead another player can schedule a command
+static constexpr size_t   kMaxPendingPerPlayer = 32;
 static constexpr double   kMaxLeadSpeed        = 10; // the game cannot reach much higher speeds, and the delay would only grow
+static constexpr uint32_t kTickReadJitter      = 2;  // the tick is read on two threads
 static constexpr uint64_t kPauseSettleMs       = 100; // without a new tick, before the game counts as paused
-static constexpr uint64_t kMaxPrepareMs        = 5000; // for a peer to prepare for a command, without the delivery of the messages
+static constexpr uint64_t kMinHoldPauseMs      = 200;
+static constexpr uint64_t kMaxPrepareMs        = 5000; // for a player to prepare for a command
 
 // Reach's host kicks a client that made it halt too often or for too long. The allowed lag is counted in ticks and the
 // time on the sped-up clock, so at high game speed ordinary latency is enough to get a healthy client kicked.
@@ -36,7 +43,6 @@ static constexpr int   kDefaultHaltMaxBudgetMs = 60000;
 static constexpr float kDefaultHaltCountDecay  = 1.0f / 6.0f; // per second
 static constexpr float kSpedUpHaltCountDecay   = 1000.0f;     // clears the count between two halts
 
-static constexpr uint32_t kSeqWindow           = 256;
 static constexpr size_t   kMaxChatUsers        = 64;
 static constexpr size_t   kMaxGamertagLength   = 64;
 
@@ -48,48 +54,30 @@ private:
 	struct PendingExec
 	{
 		uint32_t targetTick;
-		uint32_t senderTag;
-		uint32_t seq;
+		uint64_t senderId;
+		uint64_t seq;
 		std::string command;
-		uint32_t lastSendTick = 0; // own commands only
-		bool wasSent = true;
-		uint64_t sendDeadlineMs = 0;   // both only for own commands sent while paused, where no tick passes to measure the time
-		uint64_t holdPauseUntilMs = 0;
+
+		// own commands only
+		bool isOwn = false;
+		uint64_t createdMs = 0;
+		uint64_t nextCopyMs = 0;
+		uint64_t holdPauseUntilMs = 0; // only when sent while paused
 	};
 
 	struct PendingAsk
 	{
 		std::string command;
-		uint32_t seq;
-		std::set<uint32_t> unansweredTags;
+		uint64_t seq;
+		std::set<uint64_t> unansweredIds;
 		uint64_t deadlineMs;
+		uint64_t nextCopyMs = 0;
 	};
 
-	struct SeenSequences
+	struct OutgoingMessage
 	{
-		uint32_t highest = 0;
-		std::set<uint32_t> recent;
-	};
-
-	struct Peer
-	{
-		uint64_t lastSeenMs = 0;
-		uint32_t lastBeaconSeq = 0;
-		uint64_t lastBeaconMs = 0;
-		std::deque<uint64_t> roundTripsMs; // from queueing a message to its arrival and back, MCC's text checks included
-
-		std::optional<uint64_t> getRoundTripMs() const
-		{
-			if (roundTripsMs.empty()) { return std::nullopt; }
-			return *std::max_element(roundTripsMs.begin(), roundTripsMs.end());
-		}
-	};
-
-	struct SessionPlayer
-	{
-		uint32_t tag;
-		std::string gamertag;
-		bool operator==(const SessionPlayer&) const = default;
+		uint64_t receiverId;
+		std::string text;
 	};
 
 	struct SyncedSetting
@@ -155,61 +143,50 @@ private:
 
 	std::shared_ptr<MultilevelPointer> chatManagerGlobal;
 	std::shared_ptr<MultilevelPointer> chatPumpFunction;
-	std::shared_ptr<MultilevelPointer> chatExtractReturn;
-	std::shared_ptr<MultilevelPointer> chatExtractReturn2;
-	std::shared_ptr<MultilevelPointer> chatEchoCallbackCheck;
-	std::shared_ptr<MultilevelPointer> chatSubmitFunction;
-	std::shared_ptr<MultilevelPointer> chatSendCheckedFunction;
-	std::shared_ptr<MultilevelPointer> chatFilterCheck;
 	std::shared_ptr<MultilevelPointer> haltMaxBudget;
 	std::shared_ptr<MultilevelPointer> haltCountDecay;
 
 	std::unique_ptr<ModuleMidHook> pumpHook;
-	std::unique_ptr<ModuleMidHook> extractHook;
-	std::unique_ptr<ModuleMidHook> extractHook2;
-	std::unique_ptr<ModuleMidHook> echoHook;
 	std::unique_ptr<ScopedCallback<GameTickEvent>> gameTickCallback;
 	std::shared_ptr<GameTickEventHook> subscribedTickHook;
 	std::unique_ptr<ScopedCallback<eventpp::CallbackList<void(const MCCState&)>>> mccStateCallback;
-	std::unique_ptr<ModuleMidHook> sendCheckedHook;
-	std::unique_ptr<ModuleMidHook> chatFilterHook;
 
-	std::mutex sendMutex;
-	std::deque<std::string> sendQueue;
-	std::shared_ptr<std::atomic<bool>> workerStop = std::make_shared<std::atomic<bool>>(false);
-	std::atomic<uint64_t>& ownNetId = *settings->localPlayerNetId;
-
-	// Seeded from the clock so sequences keep increasing when HCM restarts mid-session;
-	// peers would otherwise reject the new instance's messages as duplicates.
-	std::atomic<uint32_t> nextSeq = (uint32_t)std::time(nullptr);
+	std::atomic<uint64_t>& ownNetId = *settings->localPlayerNetId; // the chat id, which the player records of the games also use
 
 	std::atomic<bool> isClosing = false;
+	std::atomic<uint64_t> atMenuSinceMs = 0;
 
-	std::mutex stateMutex; // guards the thirteen members below
-	uint32_t lastTick = 0;
+	std::mutex stateMutex; // guards the members below, up to the blank line
+	uint32_t currentTick = 0; // 0 outside a mission
+	uint32_t lastAppliedTick = 0;
 	uint64_t lastTickChangeMs = 0;
 	bool isEntryCheckPending = true;
 	bool isPlayerListKnown = false;
-	std::set<uint32_t> playersAtMenu; // left the mission, but MCC still lists them
-	std::map<uint32_t, uint32_t> byeSequences; // by sender tag, so a late older message does not bring the peer back
-	std::string ownGamertag;
-	std::vector<SessionPlayer> otherPlayers; // everyone else in the session, with or without HCM
-	std::map<uint32_t, Peer> peers; // by sender tag
-	std::map<uint32_t, uint64_t> sentBeacons; // seq -> time queued, recent ones only
-	std::map<uint32_t, SeenSequences> seenSequences;
+	uint64_t ownPeerId = 0;
+	std::map<uint64_t, SyncPlayer> players; // everyone else in the session, with or without HCM, by the id that packets come from
+	std::map<uint32_t, std::string> gamertags; // by tag, the low half of the chat id
 	std::vector<PendingExec> pendingExec;
 	std::optional<PendingAsk> pendingAsk; // own one only
+	std::vector<OutgoingMessage> outbox;
+	// Seeded from the clock so sequences keep increasing when HCM restarts mid-session;
+	// the others would otherwise reject the new instance's messages as duplicates.
+	uint64_t nextCommandSeq = unixTimeMs();
+	uint64_t nextPingSeq = unixTimeMs();
 
-	uint64_t lastHelloMs = 0;
 	uint64_t lastStatusMs = 0;
-	uint64_t atMenuSinceMs = 0;
-	uint64_t lastMenuReplyMs = 0;
 	bool haltLimitsRaised = false;
 
-	using ChatSubmitFn = void(*)(void* mgr, uint64_t senderKey, uint32_t channel, const char* text, uint8_t flag);
-	ChatSubmitFn submitFn = nullptr;
+	// Network thread only.
+	PacketChannel packetChannel;
+	bool areOldPacketsDiscarded = false;
+	uint64_t lastMembersMs = 0;
+	uint64_t lastPingMs = 0;
+	uint64_t lastUnknownPingMs = 0;
+	int offCopiesSent = 0;
+	std::map<uint64_t, uint64_t> sentPings; // seq -> time sent, recent ones only
 
-	std::jthread prepareThread; // destroyed first because it uses the members above
+	std::thread networkThread;
+	std::jthread prepareThread; // waits for the one before it
 
 	// IsBadReadPtr is unsafe here: its internal probe faults and MCC's vectored
 	// handler returns continue-execution, wedging the caller on the same
@@ -254,46 +231,6 @@ private:
 		haltLimitsRaised = isSpedUp;
 	}
 
-	// MCC's handler for a finished online text check before a send. Silently drops the message when the
-	// check failed. +0x10 = check task: +0x28 state (4 = failed), +0x2C HRESULT, +0xC8 the unchecked text.
-	static void onTextChecked(uintptr_t handler)
-	{
-		FeatureSyncImpl* self = instance;
-		if (!self || !pageReadable((void*)handler, 0x18)) { return; }
-		uintptr_t task = *(uintptr_t*)(handler + 0x10);
-		if (!pageReadable((void*)task, 0xE8)) { return; }
-		char* text = hcmTextOrNull(task + 0xC8);
-		if (!text) { return; }
-
-		int state = *(int*)(task + 0x28);
-		int& result = *(int*)(task + 0x2C);
-		bool isDropped = result < 0 || state == 4;
-		if (isDropped) { return; }
-
-		auto parts = splitPipes(text);
-		if (parts.size() < 6 || parts[5] != "EXEC") { return; }
-		if (self->confirmSend((uint32_t)std::stoul(parts[3].substr(1)))) { return; }
-
-		PLOG_WARNING << "[Co-op sync] text check finished too late, message blocked: " << text;
-		result = E_FAIL;
-	}
-	static void sendCheckedFn(SafetyHookContext& ctx) { try { onTextChecked(ctx.rcx); } catch (...) {} }
-
-	// False when peers might get the command too late, or it was already cancelled.
-	bool confirmSend(uint32_t seq)
-	{
-		uint32_t tick = readMissionTick();
-		std::lock_guard<std::mutex> lock(stateMutex);
-		for (auto& exec : pendingExec)
-		{
-			if (exec.senderTag != ownTag() || exec.seq != seq) { continue; }
-			bool isPastDeadline = exec.sendDeadlineMs != 0 && realTimeMs() > exec.sendDeadlineMs;
-			exec.wasSent = tick != 0 && tick <= exec.lastSendTick && !isPastDeadline;
-			return exec.wasSent;
-		}
-		return false;
-	}
-
 	uint64_t resolveOwnNetId(void* mgr)
 	{
 		// mgr+0x28: intrusive unordered_map netId->senderRecord. MSVC layout:
@@ -319,8 +256,15 @@ private:
 		return gamertag;
 	}
 
-	// Returns nullopt when the list cannot be read, so callers keep the last known players.
-	std::optional<std::vector<SessionPlayer>> readPlayers()
+	void* readChatManager()
+	{
+		uintptr_t slot = 0;
+		if (!chatManagerGlobal->resolve(&slot)) { return nullptr; }
+		return *(void**)slot;
+	}
+
+	// Returns nullopt when the list cannot be read, so callers keep the last known names.
+	std::optional<std::map<uint32_t, std::string>> readGamertags()
 	{
 		uintptr_t mgr = (uintptr_t)readChatManager();
 		if (!mgr || !ownNetId) { return std::nullopt; }
@@ -331,78 +275,60 @@ private:
 		size_t count = *(size_t*)(mgr + 0x78);
 		if (count > kMaxChatUsers || !pageReadable((void*)sentinel, sizeof(uintptr_t))) { return std::nullopt; }
 
-		std::vector<SessionPlayer> players;
+		std::map<uint32_t, std::string> names;
 		uintptr_t node = *(uintptr_t*)sentinel;
 		for (size_t i = 0; i < count; i++)
 		{
 			if (node == sentinel || !pageReadable((void*)node, 0x60)) { return std::nullopt; }
 			uint32_t tag = (uint32_t)*(uint64_t*)(node + 0x38);
-			players.push_back({ tag, readGamertag(node + 0x40, tag) });
+			names[tag] = readGamertag(node + 0x40, tag);
 			node = *(uintptr_t*)node;
 		}
-		return players;
+		return names;
 	}
 
-	void updateOtherPlayers()
+	void updateGamertags()
 	{
-		auto players = readPlayers();
+		auto names = readGamertags();
+		if (!names) { return; }
 		std::lock_guard<std::mutex> lock(stateMutex);
-		isPlayerListKnown = isPlayerListKnown || players;
-		if (players)
-		{
-			std::erase_if(*players, [this](const SessionPlayer& player)
-				{
-					if (player.tag != ownTag()) { return false; }
-					ownGamertag = player.gamertag;
-					return true;
-				});
-		}
-		if (players && *players != otherPlayers)
-		{
-			otherPlayers = *players;
-			PLOG_INFO << "[Co-op sync] other players in session: " << otherPlayers.size();
-			for (const auto& player : otherPlayers) { PLOG_INFO << std::format("[Co-op sync]   {:08x} {}", player.tag, player.gamertag); }
-		}
-
-		// Both signals are required: a misread player list alone must never open the gate.
-		std::erase_if(peers, [&](const auto& peer)
-			{
-				if (findPlayer(peer.first) || !isStale(peer.second)) { return false; }
-				PLOG_INFO << std::format("[Co-op sync] peer {:08x} left the session", peer.first);
-				return true;
-			});
+		gamertags = std::move(*names);
 	}
 
-	const SessionPlayer* findPlayer(uint32_t tag) const
+	std::string playerName(uint64_t peerId) const
 	{
-		auto it = std::find_if(otherPlayers.begin(), otherPlayers.end(), [tag](const SessionPlayer& player) { return player.tag == tag; });
-		return it == otherPlayers.end() ? nullptr : &*it;
-	}
-
-	std::string playerName(uint32_t tag) const
-	{
-		const SessionPlayer* player = findPlayer(tag);
-		return player ? player->gamertag : std::format("{:08x}", tag);
+		auto player = players.find(peerId);
+		if (player == players.end()) { return "a player who left"; }
+		auto tag = player->second.getTag();
+		if (!tag) { return "unknown player"; }
+		auto name = gamertags.find(*tag);
+		return name == gamertags.end() ? std::format("{:08x}", *tag) : name->second;
 	}
 
 	// A synced action has to reach every player, or the session desyncs.
 	std::optional<std::string> findBlockReason() const
 	{
-		for (const auto& player : otherPlayers)
+		uint64_t now = realTimeMs();
+		for (const auto& [peerId, player] : players)
 		{
-			if (playersAtMenu.contains(player.tag)) { continue; }
-			if (!peers.contains(player.tag)) { return std::format("no HCM sync detected for {}", player.gamertag); }
-		}
-		for (const auto& [tag, peer] : peers)
-		{
-			if (isStale(peer)) { return std::format("HCM of {} stopped responding", playerName(tag)); }
+			std::string name = playerName(peerId);
+			switch (player.getStatus(now))
+			{
+			case SyncPlayerStatus::synced:
+			case SyncPlayerStatus::atMenu:            break;
+			case SyncPlayerStatus::loading:           return std::format("{} is still loading", name);
+			case SyncPlayerStatus::waitingForMission: return std::format("{} is not in the mission yet", name);
+			case SyncPlayerStatus::interrupted:       return std::format("connection to {} is interrupted", name);
+			case SyncPlayerStatus::otherVersion:      return std::format("{} has a different HCM version", name);
+			default:                                  return std::format("no HCM sync detected for {}", name);
+			}
 		}
 		return std::nullopt;
 	}
 
 	bool isAloneInMission() const
 	{
-		return peers.empty() && std::all_of(otherPlayers.begin(), otherPlayers.end(), [this](const SessionPlayer& player) { return playersAtMenu.contains(player.tag); });
+		return std::all_of(players.begin(), players.end(), [](const auto& player) { return player.second.hasLeftMission(); });
 	}
 
 	// The first player record belongs to the host on every PC. Returns nullopt when it cannot be told.
@@ -424,7 +350,7 @@ private:
 	bool isPausedAsHost(uint32_t tick) const
 	{
 		if (!settings->togglePause->GetValue() || isHosting() != true) { return false; }
-		return tick == lastTick && realTimeMs() >= lastTickChangeMs + kPauseSettleMs;
+		return tick == currentTick && realTimeMs() >= lastTickChangeMs + kPauseSettleMs;
 	}
 
 	// The next tick must not run until every player has the command that is scheduled for it.
@@ -433,24 +359,6 @@ private:
 		uint64_t now = realTimeMs();
 		return std::any_of(pendingExec.begin(), pendingExec.end(), [now](const PendingExec& exec) { return now < exec.holdPauseUntilMs; });
 	}
-
-	void cancelUnsentWhilePaused()
-	{
-		std::vector<PendingExec> cancelled;
-		{
-			std::lock_guard<std::mutex> lock(stateMutex);
-			uint64_t now = realTimeMs();
-			std::erase_if(pendingExec, [&](const PendingExec& exec)
-				{
-					if (exec.wasSent || exec.sendDeadlineMs == 0 || now <= exec.sendDeadlineMs) { return false; }
-					cancelled.push_back(exec);
-					return true;
-				});
-		}
-		for (const auto& exec : cancelled) { showCancelled(exec); }
-	}
-
-	void showCancelled(const PendingExec& exec) { showCommandMessage(exec.command, " cancelled, chat message failed to send."); }
 
 	void updateCoopState(uint32_t tick)
 	{
@@ -509,7 +417,7 @@ private:
 
 			// The menu does not know the target yet, so its button only waits for this player's own command.
 			auto command = SyncedCommand::fromText(exec.command);
-			if (command && exec.senderTag == ownTag()) { pendingNames.insert(syncedCommands.at(command->type).lockName); }
+			if (command && exec.isOwn) { pendingNames.insert(syncedCommands.at(command->type).lockName); }
 		}
 		if (pendingAsk) { pendingNames.merge(getAffectedNames(pendingAsk->command)); }
 
@@ -564,9 +472,9 @@ private:
 		return hundredNanoseconds / 10000;
 	}
 
-	static bool isStale(const Peer& peer)
+	static uint64_t unixTimeMs()
 	{
-		return realTimeMs() > peer.lastSeenMs + kStaleAfterMs;
+		return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch()).count();
 	}
 
 	bool isSyncOn() const { return settings->coopSyncToggle->GetValue() && !isClosing; }
@@ -581,13 +489,26 @@ private:
 	double getDeliverySeconds() const
 	{
 		double leadSeconds = 0;
-		for (const auto& [tag, peer] : peers)
+		for (const auto& [peerId, player] : players)
 		{
-			auto roundTripMs = peer.getRoundTripMs();
-			double peerLeadSeconds = roundTripMs ? *roundTripMs / 1000.0 * kRoundTripMultiplier : kDefaultLeadSeconds;
-			leadSeconds = std::max(leadSeconds, peerLeadSeconds);
+			if (player.hasLeftMission()) { continue; }
+			auto roundTripMs = player.getRoundTripMs();
+			double playerLeadSeconds = roundTripMs ? *roundTripMs / 1000.0 * kRoundTripMultiplier : kDefaultLeadSeconds;
+			leadSeconds = std::max(leadSeconds, playerLeadSeconds);
 		}
 		return leadSeconds;
+	}
+
+	double getTicksPerRealSecond() const { return getTicksPerSecond() * std::clamp(getGameSpeed(), 1.0, kMaxLeadSpeed); }
+
+	uint64_t getHoldPauseMs() const
+	{
+		uint64_t holdMs = kMinHoldPauseMs;
+		for (const auto& [peerId, player] : players)
+		{
+			if (!player.hasLeftMission()) { holdMs = std::max(holdMs, player.getRoundTripMs().value_or(0)); }
+		}
+		return holdMs;
 	}
 
 	// Message delivery takes the same real time at any game speed.
@@ -596,53 +517,184 @@ private:
 		return (uint32_t)(getTicksPerSecond() * std::max(kMinExecLeadSeconds, getDeliverySeconds() * std::min(getGameSpeed(), kMaxLeadSpeed)));
 	}
 
-	std::string makeBeacon(uint64_t now)
+	SyncPlayerState getOwnState(uint64_t now) const
 	{
-		std::lock_guard<std::mutex> lock(stateMutex);
-		std::string beacon = "HI";
-		for (const auto& [tag, peer] : peers)
-		{
-			if (peer.lastBeaconMs == 0) { continue; }
-			beacon += std::format("|{:08x}:{}:{}", tag, peer.lastBeaconSeq, now - peer.lastBeaconMs);
-		}
-
-		uint32_t seq = nextSeq++;
-		std::erase_if(sentBeacons, [now](const auto& sent) { return now > sent.second + kBeaconIntervalMs + kStaleAfterMs; });
-		sentBeacons[seq] = now;
-		return wire(beacon, 0, seq);
+		if (!isSyncOn())      { return SyncPlayerState::off; }
+		if (currentTick != 0) { return SyncPlayerState::mission; }
+		uint64_t menuSinceMs = atMenuSinceMs;
+		return menuSinceMs != 0 && now >= menuSinceMs + kMenuSettleMs ? SyncPlayerState::menu : SyncPlayerState::loading;
 	}
 
-	void onBeacon(Peer& peer, uint32_t seq, const std::string& answers)
+	std::string makeMessage(const std::string& kind, const std::string& args, uint32_t tick, uint64_t seq) const
+	{
+		return SyncMessage{ ownTag(), seq, tick, kind, args }.toText();
+	}
+
+	std::string makePing(SyncPlayerState state, uint64_t now)
+	{
+		SyncPing ping{ state };
+		for (const auto& [peerId, player] : players)
+		{
+			if (auto answer = player.makePingAnswer(peerId, now)) { ping.answers.push_back(*answer); }
+		}
+
+		std::erase_if(sentPings, [now](const auto& sent) { return now > sent.second + kUnknownPingIntervalMs; });
+		sentPings[nextPingSeq] = now;
+		return makeMessage("HI", ping.toArgs(), currentTick, nextPingSeq++);
+	}
+
+	void addDuePings(std::vector<OutgoingMessage>& messages, uint64_t now)
+	{
+		SyncPlayerState state = getOwnState(now);
+		if (state != SyncPlayerState::off) { offCopiesSent = 0; }
+		if (offCopiesSent >= kOffCopies) { return; }
+		if (now < lastPingMs + (state == SyncPlayerState::off ? kOffIntervalMs : kPingIntervalMs)) { return; }
+		lastPingMs = now;
+		if (state == SyncPlayerState::off) { offCopiesSent++; }
+
+		bool isUnknownDue = state != SyncPlayerState::off && now >= lastUnknownPingMs + kUnknownPingIntervalMs;
+		if (isUnknownDue) { lastUnknownPingMs = now; }
+
+		std::vector<uint64_t> receiverIds;
+		for (const auto& [peerId, player] : players)
+		{
+			if (isUnknownDue || player.isHcmKnown(now)) { receiverIds.push_back(peerId); }
+		}
+		if (receiverIds.empty()) { return; }
+
+		std::string text = makePing(state, now);
+		for (uint64_t peerId : receiverIds) { messages.push_back({ peerId, text }); }
+	}
+
+	void addDueCommands(std::vector<OutgoingMessage>& messages, uint64_t now)
+	{
+		for (auto& exec : pendingExec)
+		{
+			if (!exec.isOwn || now < exec.nextCopyMs) { continue; }
+			exec.nextCopyMs = now + (now < exec.createdMs + kFastCopiesMs ? kFastCopyIntervalMs : kSlowCopyIntervalMs);
+
+			std::string text = makeMessage("EXEC", exec.command, exec.targetTick, exec.seq);
+			for (const auto& [peerId, player] : players)
+			{
+				if (!player.hasLeftMission()) { messages.push_back({ peerId, text }); }
+			}
+		}
+
+		if (!pendingAsk || now < pendingAsk->nextCopyMs) { return; }
+		pendingAsk->nextCopyMs = now + kAskIntervalMs;
+		for (uint64_t peerId : pendingAsk->unansweredIds) { messages.push_back({ peerId, makeMessage("ASK", pendingAsk->command, 0, pendingAsk->seq) }); }
+	}
+
+	void sendDueMessages()
+	{
+		std::vector<OutgoingMessage> messages;
+		{
+			std::lock_guard<std::mutex> lock(stateMutex);
+			uint64_t now = realTimeMs();
+			messages.swap(outbox);
+			addDueCommands(messages, now);
+			addDuePings(messages, now);
+		}
+		for (const auto& message : messages) { packetChannel.send(message.receiverId, message.text); }
+	}
+
+	// MCC's list is the only source of ids. Sending to any other could open a connection to a stranger.
+	void updateSessionMembers()
 	{
 		uint64_t now = realTimeMs();
-		if (seq > peer.lastBeaconSeq)
+		if (now < lastMembersMs + kMembersIntervalMs) { return; }
+		lastMembersMs = now;
+
+		auto members = packetChannel.getSessionMembers();
+		auto tags    = packetChannel.getPlayerTags();
+
+		std::lock_guard<std::mutex> lock(stateMutex);
+		isPlayerListKnown = true;
+		ownPeerId         = members.ownPeerId;
+		for (auto player = players.begin(); player != players.end();)
 		{
-			peer.lastBeaconSeq = seq;
-			peer.lastBeaconMs  = now;
+			if (std::ranges::contains(members.otherPeerIds, player->first)) { ++player; continue; }
+			PLOG_INFO << std::format("[Co-op sync] {:016x} {} left the session", player->first, playerName(player->first));
+			if (pendingAsk && pendingAsk->unansweredIds.contains(player->first)) { cancelAsk(playerName(player->first) + " left"); }
+			player = players.erase(player);
 		}
-
-		for (const auto& answer : splitPipes(answers))
+		for (uint64_t peerId : members.otherPeerIds)
 		{
-			uint32_t answeredTag = 0, answeredSeq = 0, heldMs = 0;
-			if (sscanf_s(answer.c_str(), "%x:%u:%u", &answeredTag, &answeredSeq, &heldMs) != 3 || answeredTag != ownTag()) { continue; }
-			auto sent = sentBeacons.find(answeredSeq);
-			if (sent == sentBeacons.end() || now < sent->second + heldMs) { continue; }
-
-			uint64_t roundTripMs = now - sent->second - heldMs;
-			if (roundTripMs > kStaleAfterMs) { continue; } // chat history read again, not a real delivery
-			peer.roundTripsMs.push_back(roundTripMs);
-			if (peer.roundTripsMs.size() > kRoundTripSamples) { peer.roundTripsMs.pop_front(); }
+			if (players.try_emplace(peerId).second) { PLOG_INFO << std::format("[Co-op sync] {:016x} is in the session", peerId); }
+		}
+		for (const auto& [peerId, tag] : tags)
+		{
+			auto player = players.find(peerId);
+			if (player != players.end()) { player->second.setRosterTag(tag); }
 		}
 	}
 
-	std::string getPlayerStatus(uint32_t tag, uint32_t tick) const
+	void receiveMessages()
+	{
+		// They wait in MCC while HCM is closed, and their old ticks say nothing any more.
+		if (!areOldPacketsDiscarded)
+		{
+			for (int i = 0; i < kMaxReadsAtStart && packetChannel.receive(); i++) {}
+			areOldPacketsDiscarded = true;
+		}
+		for (int i = 0; i < kMaxReadsPerRound; i++)
+		{
+			auto packet = packetChannel.receive();
+			if (!packet) { return; }
+			onPacket(*packet);
+		}
+	}
+
+	void runNetwork()
+	{
+		int roundsWhileClosing = 0;
+		while (true)
+		{
+			try
+			{
+				if (packetChannel.isConnectable()) { receiveMessages(); }
+				updateSessionMembers();
+				sendDueMessages();
+			}
+			catch (HCMRuntimeException& ex) { PLOG_ERROR << "[Co-op sync] network: " << ex.what(); }
+			catch (std::exception& ex)      { PLOG_ERROR << "[Co-op sync] network: " << ex.what(); }
+			if (isClosing && (offCopiesSent >= kOffCopies || ++roundsWhileClosing >= kMaxRoundsWhileClosing)) { return; }
+			Sleep(1);
+		}
+	}
+
+	void onPing(SyncPlayer& player, const SyncMessage& message)
+	{
+		auto ping = SyncPing::fromArgs(message.args);
+		if (!ping) { PLOG_WARNING << "[Co-op sync] malformed ping: " << message.args; return; }
+
+		uint64_t now = realTimeMs();
+		bool hadLeft = player.hasLeftMission();
+		if (!player.onPing(ping->state, message.seq, now, currentTick != 0)) { return; }
+		if (!hadLeft && player.hasLeftMission()) { PLOG_INFO << "[Co-op sync] a player left the mission"; }
+
+		for (const auto& answer : ping->answers)
+		{
+			if (answer.peerId != ownPeerId) { continue; }
+			auto sent = sentPings.find(answer.seq);
+			if (sent == sentPings.end() || now < sent->second + answer.heldMs) { continue; }
+			player.onPingAnswer(answer.seq, now - sent->second - answer.heldMs);
+		}
+	}
+
+	std::string getPlayerStatusText(const SyncPlayer& player) const
 	{
 		if (!isSyncOn()) { return "-"; }
-		if (playersAtMenu.contains(tag)) { return "At the menu"; }
-		if (tick == 0) { return "Waiting for mission"; }
-		auto peer = peers.find(tag);
-		if (peer == peers.end()) { return "No HCM sync"; }
-		return isStale(peer->second) ? "Not responding" : "Synced";
+		switch (player.getStatus(realTimeMs()))
+		{
+		case SyncPlayerStatus::synced:            return "Synced";
+		case SyncPlayerStatus::loading:           return "Loading";
+		case SyncPlayerStatus::atMenu:            return "At the menu";
+		case SyncPlayerStatus::waitingForMission: return "Waiting for mission";
+		case SyncPlayerStatus::interrupted:       return "Connection interrupted";
+		case SyncPlayerStatus::otherVersion:      return "Different HCM version";
+		default:                                  return "No HCM sync";
+		}
 	}
 
 	std::string getSyncSummary(uint32_t tick) const
@@ -663,17 +715,14 @@ private:
 			std::lock_guard<std::mutex> lock(stateMutex);
 			status.summary = getSyncSummary(tick);
 			status.delay   = "Command delay: N/A";
-			if (!peers.empty())
+			if (tick != 0 && !isAloneInMission())
 			{
 				uint32_t leadTicks = getExecLeadTicks();
 				status.delay = std::format("Command delay: {:.2f} s ({} ticks)", leadTicks / (getTicksPerSecond() * getGameSpeed()), leadTicks);
 			}
-			if (!ownGamertag.empty()) { status.players.push_back({ ownGamertag, "You", std::nullopt }); }
-			for (const auto& player : otherPlayers)
-			{
-				auto peer = peers.find(player.tag);
-				status.players.push_back({ player.gamertag, getPlayerStatus(player.tag, tick), peer == peers.end() ? std::nullopt : peer->second.getRoundTripMs() });
-			}
+			auto ownGamertag = gamertags.find(ownTag());
+			if (ownGamertag != gamertags.end()) { status.players.push_back({ ownGamertag->second, "You", std::nullopt }); }
+			for (const auto& [peerId, player] : players) { status.players.push_back({ playerName(peerId), getPlayerStatusText(player), player.getRoundTripMs() }); }
 		}
 		settings->coopSyncStatus->set(std::move(status));
 	}
@@ -750,7 +799,7 @@ private:
 			if (!isEntryCheckPending) { return; }
 
 			// Once a solo mission runs, someone joining the lobby must not switch off this player's cheats.
-			if (otherPlayers.empty())
+			if (players.empty())
 			{
 				if (tick != 0 && isPlayerListKnown) { isEntryCheckPending = false; }
 				return;
@@ -810,71 +859,7 @@ private:
 		PLOG_INFO << std::format("[Co-op sync] {} ({})", text, command);
 	}
 
-	void queueSend(const std::string& wireText)
-	{
-		if (wireText.size() > 250) { PLOG_ERROR << "[Co-op sync] message too long, dropped: " << wireText; return; }
-		std::lock_guard<std::mutex> lock(sendMutex);
-		sendQueue.push_back(wireText);
-	}
-
-	// FUN_14025B684 expects a signed verification doc, so raw text is silently
-	// dropped; direct PartyChatControlSendText bypasses the verify pipeline and
-	// the receiver's record handler derefs the missing context (+0x1f0 null ->
-	// std::out_of_range -> terminate). FUN_14025AF70 is MCC's own chat-submit
-	// entry: it queues the verification task that produces the doc, so the
-	// message arrives as a fully-formed verified text record.
-	void submitChat(void* mgr, const std::string& text)
-	{
-		submitFn(mgr, ownNetId, 0, text.c_str(), 0);
-	}
-
-	void* readChatManager()
-	{
-		uintptr_t slot = 0;
-		if (!chatManagerGlobal->resolve(&slot)) { return nullptr; }
-		return *(void**)slot;
-	}
-
-	void drainSends()
-	{
-		void* mgr = readChatManager();
-		if (!mgr) { return; }
-		if (!ownNetId) { ownNetId = resolveOwnNetId(mgr); }
-		if (!ownNetId) { return; }
-
-		std::lock_guard<std::mutex> lock(sendMutex);
-		while (!sendQueue.empty())
-		{
-			std::string wireText = sendQueue.front();
-			sendQueue.pop_front();
-			submitChat(mgr, wireText);
-		}
-	}
-
-	bool queueIsEmpty()
-	{
-		std::lock_guard<std::mutex> lock(sendMutex);
-		return sendQueue.empty();
-	}
-
-	std::string wire(const std::string& cmdAndArgs, uint32_t tick, uint32_t seq)
-	{
-		return std::format("HCM|v1|s{:08x}|q{}|t{}|{}", ownTag(), seq, tick, cmdAndArgs);
-	}
-
-	std::string wire(const std::string& cmdAndArgs, uint32_t tick = 0)
-	{
-		return wire(cmdAndArgs, tick, nextSeq++);
-	}
-
-	static std::vector<std::string> splitPipes(const std::string& text)
-	{
-		std::vector<std::string> parts;
-		std::stringstream stream(text);
-		std::string part;
-		while (std::getline(stream, part, '|')) { parts.push_back(part); }
-		return parts;
-	}
+	static std::vector<std::string> splitPipes(const std::string& text) { return splitText(text, '|'); }
 
 	bool isSupportedCommand(const std::string& command) const
 	{
@@ -900,7 +885,7 @@ private:
 
 	void applyCommand(const PendingExec& exec)
 	{
-		PLOG_INFO << std::format("[Co-op sync] applying @{} from {:08x} q{}: {}", exec.targetTick, exec.senderTag, exec.seq, exec.command);
+		PLOG_INFO << std::format("[Co-op sync] applying @{} from {:016x} q{}: {}", exec.targetTick, exec.senderId, exec.seq, exec.command);
 
 		if (auto syncedCommand = SyncedCommand::fromText(exec.command))
 		{
@@ -927,114 +912,70 @@ private:
 		}
 	}
 
-	// Every message is extracted at least twice (bubble and history), and the history
-	// can be re-extracted much later.
-	bool markSequenceSeen(uint32_t tag, uint32_t seq)
+	void onPacket(const PacketChannel::Packet& packet)
 	{
-		auto& seen = seenSequences[tag];
-		if (seen.highest >= kSeqWindow && seq <= seen.highest - kSeqWindow) { return false; }
-		if (!seen.recent.insert(seq).second) { return false; }
-
-		seen.highest = std::max(seen.highest, seq);
-		if (seen.highest >= kSeqWindow)
-		{
-			seen.recent.erase(seen.recent.begin(), seen.recent.upper_bound(seen.highest - kSeqWindow));
-		}
-		return true;
-	}
-
-	void onHcmMessage(const char* text)
-	{
-		uint32_t tag = 0, seq = 0, messageTick = 0;
-		char cmd[32] = {};
-		char arg[200] = {};
-		int fieldCount = sscanf_s(text, "HCM|v1|s%x|q%u|t%u|%31[^|]|%199[^\n]", &tag, &seq, &messageTick, cmd, (unsigned)sizeof(cmd), arg, (unsigned)sizeof(arg));
-		if (fieldCount < 4) { PLOG_WARNING << "[Co-op sync] malformed: " << text; return; }
-		if (tag == ownTag()) { return; }
-
-		uint32_t tick = readMissionTick();
-		bool isMenuReply = std::string_view(cmd) == "HI" && std::string_view(arg) == "menu";
-		bool isBye = std::string_view(cmd) == "BYE";
-		bool hasJustLeft = false;
-		std::string senderName;
+		auto message = SyncMessage::fromText(packet.text);
 		{
 			std::lock_guard<std::mutex> lock(stateMutex);
-			if (!markSequenceSeen(tag, seq) || !isSyncOn()) { return; }
-			senderName = playerName(tag);
-			auto bye = byeSequences.find(tag);
-			bool isOlderThanBye = bye != byeSequences.end() && seq < bye->second; // messages can arrive out of order
-			if (tick != 0 && isBye && !isOlderThanBye)
-			{
-				peers.erase(tag);
-				byeSequences[tag] = seq;
-			}
-			if (tick != 0 && !isMenuReply && !isBye && !isOlderThanBye)
-			{
-				byeSequences.erase(tag);
-				Peer& peer = peers[tag];
-				peer.lastSeenMs = realTimeMs();
-				if (std::string_view(cmd) == "HI") { onBeacon(peer, seq, arg); }
-				playersAtMenu.erase(tag);
-			}
-			// Only believed from players seen in this mission: anyone else may still be loading into it.
-			if (tick != 0 && isMenuReply && peers.erase(tag) > 0)
-			{
-				playersAtMenu.insert(tag);
-				hasJustLeft = true;
-			}
-		}
-		if (hasJustLeft) { PLOG_INFO << std::format("[Co-op sync] {} left the mission", senderName); }
+			auto found = players.find(packet.peerId);
+			if (found == players.end() || !isSyncOn()) { return; }
 
-		if (isBye)
-		{
-			PLOG_INFO << "[Co-op sync] bye from " << senderName;
-			return;
+			SyncPlayer& player = found->second;
+			if (SyncMessage::isFromOtherVersion(packet.text))
+			{
+				if (player.onOtherVersion()) { PLOG_WARNING << std::format("[Co-op sync] {:016x} has a different HCM version: {}", packet.peerId, packet.text); }
+				return;
+			}
+			if (!message) { PLOG_WARNING << std::format("[Co-op sync] malformed message from {:016x}: {}", packet.peerId, packet.text); return; }
+
+			player.onMessage(message->senderTag, realTimeMs());
+			if (message->kind == "HI")                                             { onPing(player, *message); return; }
+			if (message->kind == "EXEC" && !player.markSequenceSeen(message->seq)) { return; }
 		}
 
-		std::string command(cmd);
-		if (command == "HI")
-		{
-			if (!isMenuReply) { replyIfAtMenu(); }
-			return;
-		}
-		if (command == "EXEC")  { onExecMessage({ messageTick, tag, seq, arg }, tick); return; }
-		if (command == "ASK")   { onAskMessage(tag, seq, arg, tick); return; }
-		if (command == "READY") { onReadyMessage(tag, arg); return; }
-		PLOG_WARNING << "[Co-op sync] unknown cmd: " << cmd;
+		if (message->kind == "EXEC")  { onExecMessage(packet.peerId, *message); return; }
+		if (message->kind == "ASK")   { onAskMessage(packet.peerId, message->seq, message->args); return; }
+		if (message->kind == "READY") { onReadyMessage(packet.peerId, message->args); return; }
+		PLOG_WARNING << "[Co-op sync] unknown message: " << packet.text;
 	}
 
-	void replyIfAtMenu()
+	void onExecMessage(uint64_t senderId, const SyncMessage& message)
 	{
-		uint64_t now = realTimeMs();
-		if (atMenuSinceMs == 0 || now < atMenuSinceMs + kMenuSettleMs) { return; }
-		if (now < lastMenuReplyMs + kMenuReplyIntervalMs) { return; }
-		lastMenuReplyMs = now;
-		queueSend(wire("HI|menu"));
-	}
-
-	void onExecMessage(const PendingExec& exec, uint32_t tick)
-	{
-		if (tick == 0) { PLOG_WARNING << "[Co-op sync] EXEC outside a mission ignored: " << exec.command; return; }
-		if (!isSupportedCommand(exec.command))
+		const std::string& command = message.args;
+		if (!isSupportedCommand(command))
 		{
-			PLOG_WARNING << std::format("[Co-op sync] {:08x} sent an unsupported command, HCM versions differ? {}", exec.senderTag, exec.command);
-			showMessage("Ignored a command that this HCM does not support.");
-			return;
-		}
-		if (exec.targetTick <= tick)
-		{
-			PLOG_WARNING << std::format("[Co-op sync] {} from {:08x} arrived {} ticks late, dropped. Expect a desync.", exec.command, exec.senderTag, tick - exec.targetTick);
+			PLOG_WARNING << std::format("[Co-op sync] {:016x} sent an unsupported command, HCM versions differ? {}", senderId, command);
+			showMessage("Ignored a command that this HCM does not support, expect a desync.");
 			return;
 		}
 
-		std::string senderName;
+		std::string outcome;
 		{
 			std::lock_guard<std::mutex> lock(stateMutex);
-			pendingExec.push_back(exec);
-			updateInputLocks();
-			senderName = playerName(exec.senderTag);
+			outcome = schedulePeerCommand({ message.tick, senderId, message.seq, command });
 		}
-		showCommandMessage(exec.command, std::format(" from {}{}", senderName, toDelayText(exec.targetTick - tick)));
+		showCommandMessage(command, outcome);
+	}
+
+	// Returns what to tell this player about it.
+	std::string schedulePeerCommand(const PendingExec& exec)
+	{
+		std::string name = playerName(exec.senderId);
+		if (currentTick == 0) { return std::format(" from {} ignored, no mission is running", name); }
+
+		// The hook may already have run for the current tick.
+		if (exec.targetTick < currentTick || exec.targetTick <= lastAppliedTick)
+		{
+			return std::format(" from {} arrived too late ({} ticks), expect a desync", name, std::max(currentTick, lastAppliedTick) - exec.targetTick);
+		}
+		if (exec.targetTick - currentTick > kMaxTargetSeconds * getTicksPerRealSecond()) { return std::format(" from {} ignored, it is scheduled too far ahead. Expect a desync", name); }
+
+		size_t pendingCount = std::count_if(pendingExec.begin(), pendingExec.end(), [&](const PendingExec& other) { return other.senderId == exec.senderId; });
+		if (pendingCount >= kMaxPendingPerPlayer) { return std::format(" from {} ignored, too many commands are pending. Expect a desync", name); }
+
+		pendingExec.push_back(exec);
+		updateInputLocks();
+		return std::format(" from {}{}", name, toDelayText(exec.targetTick - currentTick));
 	}
 
 	static bool needsPreparation(const std::string& command)
@@ -1043,30 +984,53 @@ private:
 		return syncedCommand && syncedCommands.at(syncedCommand->type).needsPreparation;
 	}
 
-	void onAskMessage(uint32_t tag, uint32_t seq, const std::string& command, uint32_t tick)
+	// The ASK is repeated until the answer arrives, so a lost answer only has to be sent again.
+	void sendReadyAnswer(uint64_t receiverId, uint64_t askSeq, bool isReady)
 	{
-		if (tick == 0) { PLOG_WARNING << "[Co-op sync] ASK outside a mission ignored: " << command; return; }
-		if (!isSupportedCommand(command) || !needsPreparation(command))
-		{
-			PLOG_WARNING << std::format("[Co-op sync] {:08x} asked for an unsupported command, HCM versions differ? {}", tag, command);
-			return;
-		}
+		outbox.push_back({ receiverId, makeMessage("READY", SyncReadyAnswer{ askSeq, isReady }.toArgs(), 0, nextCommandSeq++) });
+	}
 
+	void onAskMessage(uint64_t senderId, uint64_t seq, const std::string& command)
+	{
 		std::string senderName;
 		{
 			std::lock_guard<std::mutex> lock(stateMutex);
-			senderName = playerName(tag);
-		}
-		prepareThread = std::jthread([this, tag, seq, command, senderName, game = getCurrentGame()]()
+			auto player = players.find(senderId);
+			if (currentTick == 0 || player == players.end() || seq < player->second.newestAskSeq) { return; }
+			if (seq == player->second.newestAskSeq)
 			{
+				if (player->second.askAnswer) { sendReadyAnswer(senderId, seq, *player->second.askAnswer); }
+				return;
+			}
+			player->second.newestAskSeq = seq;
+			player->second.askAnswer.reset();
+			senderName = playerName(senderId);
+		}
+		if (!isSupportedCommand(command) || !needsPreparation(command))
+		{
+			PLOG_WARNING << std::format("[Co-op sync] {:016x} asked for an unsupported command, HCM versions differ? {}", senderId, command);
+			return;
+		}
+
+		// Assigning to a running thread would wait for it here and stop the pings, so the new thread does the waiting.
+		prepareThread = std::jthread([this, previous = std::move(prepareThread), senderId, seq, command, senderName, game = getCurrentGame()]() mutable
+			{
+				if (previous.joinable()) { previous.join(); }
+				if (isClosing) { return; }
+
 				bool isReady = false;
 				try { settings->prepareSyncedCommandEvent->operator()(game, *SyncedCommand::fromText(command), isReady); }
 				catch (HCMRuntimeException& ex) { PLOG_ERROR << "[Co-op sync] prepare: " << ex.what(); }
 				catch (std::exception& ex)      { PLOG_ERROR << "[Co-op sync] prepare: " << ex.what(); }
 
-				PLOG_INFO << std::format("[Co-op sync] {} from {:08x} q{}, ready: {}", command, tag, seq, isReady);
+				PLOG_INFO << std::format("[Co-op sync] {} from {:016x} q{}, ready: {}", command, senderId, seq, isReady);
 				if (!isReady) { showCommandMessage(command, std::format(" from {} is not possible, you don't have that checkpoint.", senderName)); }
-				queueSend(wire(std::format("READY|{:08x}:{}|{}", tag, seq, WireValue::toText(isReady))));
+
+				std::lock_guard<std::mutex> lock(stateMutex);
+				auto player = players.find(senderId);
+				if (player == players.end() || player->second.newestAskSeq != seq) { return; }
+				player->second.askAnswer = isReady;
+				sendReadyAnswer(senderId, seq, isReady);
 			});
 	}
 
@@ -1074,31 +1038,31 @@ private:
 	{
 		if (pendingAsk) { return; }
 
-		uint32_t seq        = nextSeq++;
-		uint64_t deadlineMs = realTimeMs() + (uint64_t)(getDeliverySeconds() * 1000) + kMaxPrepareMs;
-		pendingAsk = PendingAsk{ command, seq, {}, deadlineMs };
-		for (const auto& [tag, peer] : peers) { pendingAsk->unansweredTags.insert(tag); }
-		queueSend(wire("ASK|" + command, 0, seq));
+		pendingAsk = PendingAsk{ command, nextCommandSeq++, {}, realTimeMs() + kMaxPrepareMs };
+		for (const auto& [peerId, player] : players)
+		{
+			if (!player.hasLeftMission()) { pendingAsk->unansweredIds.insert(peerId); }
+		}
 		updateInputLocks();
 		showCommandMessage(command, ": checking that everyone has it");
 	}
 
-	void onReadyMessage(uint32_t tag, const std::string& answer)
+	void onReadyMessage(uint64_t senderId, const std::string& args)
 	{
-		uint32_t askedTag = 0, askedSeq = 0, isReady = 0;
-		if (sscanf_s(answer.c_str(), "%x:%u|%u", &askedTag, &askedSeq, &isReady) != 3) { PLOG_WARNING << "[Co-op sync] malformed answer: " << answer; return; }
+		auto answer = SyncReadyAnswer::fromArgs(args);
+		if (!answer) { PLOG_WARNING << "[Co-op sync] malformed answer: " << args; return; }
 
 		std::string command;
 		{
 			std::lock_guard<std::mutex> lock(stateMutex);
-			if (!pendingAsk || askedTag != ownTag() || askedSeq != pendingAsk->seq) { return; }
-			if (isReady != 1)
+			if (!pendingAsk || answer->askSeq != pendingAsk->seq || !pendingAsk->unansweredIds.contains(senderId)) { return; }
+			if (!answer->isReady)
 			{
-				cancelAsk(std::format("{} doesn't have that checkpoint", playerName(tag)));
+				cancelAsk(std::format("{} doesn't have that checkpoint", playerName(senderId)));
 				return;
 			}
-			pendingAsk->unansweredTags.erase(tag);
-			if (!pendingAsk->unansweredTags.empty()) { return; }
+			pendingAsk->unansweredIds.erase(senderId);
+			if (!pendingAsk->unansweredIds.empty()) { return; }
 
 			command = pendingAsk->command;
 			pendingAsk.reset();
@@ -1120,7 +1084,7 @@ private:
 		if (!pendingAsk || realTimeMs() <= pendingAsk->deadlineMs) { return; }
 
 		std::string names;
-		for (uint32_t tag : pendingAsk->unansweredTags) { names += (names.empty() ? "" : ", ") + playerName(tag); }
+		for (uint64_t peerId : pendingAsk->unansweredIds) { names += (names.empty() ? "" : ", ") + playerName(peerId); }
 		cancelAsk("no answer from " + names);
 	}
 
@@ -1144,6 +1108,8 @@ private:
 		std::vector<PendingExec> due;
 		{
 			std::lock_guard<std::mutex> lock(stateMutex);
+			updateCurrentTick(tick);
+			lastAppliedTick = tick;
 			std::erase_if(pendingExec, [&](const PendingExec& exec)
 				{
 					if (exec.targetTick > tick) { return false; }
@@ -1154,16 +1120,11 @@ private:
 
 		std::sort(due.begin(), due.end(), [](const PendingExec& a, const PendingExec& b)
 			{
-				return std::tie(a.targetTick, a.senderTag, a.seq) < std::tie(b.targetTick, b.senderTag, b.seq);
+				return std::tie(a.targetTick, a.senderId, a.seq) < std::tie(b.targetTick, b.senderId, b.seq);
 			});
 
 		for (const auto& exec : due)
 		{
-			if (!exec.wasSent)
-			{
-				showCancelled(exec);
-				continue;
-			}
 			if (exec.targetTick != tick) { PLOG_WARNING << std::format("[Co-op sync] {} applied {} ticks late", exec.command, tick - exec.targetTick); }
 			try { applyCommand(exec); }
 			catch (HCMRuntimeException& ex) { showCommandMessage(exec.command, std::format(" failed: {}", ex.what())); }
@@ -1176,7 +1137,7 @@ private:
 		bool wantsTicks;
 		{
 			std::lock_guard<std::mutex> lock(stateMutex);
-			wantsTicks = !peers.empty() || !pendingExec.empty();
+			wantsTicks = !pendingExec.empty() || (currentTick != 0 && isSyncOn() && !isAloneInMission());
 		}
 		auto game = syncedGames.find(getCurrentGame());
 		auto wantedTickHook = wantsTicks && game != syncedGames.end() ? game->second.gameTickEventHook : nullptr;
@@ -1188,20 +1149,24 @@ private:
 		gameTickCallback = subscribedTickHook->getGameTickEvent()->subscribe([this](uint32_t tick) { onGameTick(tick); });
 	}
 
+	void updateCurrentTick(uint32_t tick)
+	{
+		if (tick == currentTick) { return; }
+		bool isBackwards = tick < currentTick;
+		if (isBackwards && tick != 0 && currentTick - tick <= kTickReadJitter) { return; }
+
+		if (isBackwards) { lastAppliedTick = 0; }
+		currentTick      = tick;
+		lastTickChangeMs = realTimeMs();
+	}
+
 	void trackTick(uint32_t tick)
 	{
 		std::lock_guard<std::mutex> lock(stateMutex);
-		if (tick != lastTick)
-		{
-			lastTick         = tick;
-			lastTickChangeMs = realTimeMs();
-		}
+		updateCurrentTick(tick);
 		if (tick == 0 || !isSyncOn())
 		{
-			if (tick != 0 && !peers.empty()) { queueSend(wire("BYE")); }
-			peers.clear();
-			playersAtMenu.clear();
-			byeSequences.clear();
+			for (auto& [peerId, player] : players) { player.onMissionEnded(); }
 			pendingExec.clear();
 			pendingAsk.reset();
 		}
@@ -1219,8 +1184,7 @@ private:
 		uint32_t tick = readMissionTick();
 		trackTick(tick);
 		updateHaltLimits(isSyncOn() ? getGameSpeed() : 1.0);
-		updateOtherPlayers();
-		cancelUnsentWhilePaused();
+		updateGamertags();
 		cancelUnansweredAsk();
 		updateCoopState(tick);
 		turnOffPauseAsClient();
@@ -1228,14 +1192,9 @@ private:
 		updateTickSubscription();
 		updateStatus(tick);
 
-		uint64_t now = realTimeMs();
 		bool isAtMenu = mccStateHook->getCurrentMCCState().currentPlayState == PlayState::MainMenu;
 		if (!isAtMenu) { atMenuSinceMs = 0; }
-		if (isAtMenu && atMenuSinceMs == 0) { atMenuSinceMs = now; }
-		if (tick == 0 || !isSyncOn()) { lastHelloMs = 0; return; }
-		if (now < lastHelloMs + kBeaconIntervalMs) { return; }
-		lastHelloMs = now;
-		queueSend(makeBeacon(now));
+		if (isAtMenu && atMenuSinceMs == 0) { atMenuSinceMs = realTimeMs(); }
 	}
 
 	static void pumpHookFn(SafetyHookContext& ctx)
@@ -1245,83 +1204,6 @@ private:
 		try { self->onPumpTick(); }
 		catch (HCMRuntimeException& ex) { PLOG_ERROR << "[Co-op sync] pump: " << ex.what(); }
 		catch (std::exception& ex) { PLOG_ERROR << "[Co-op sync] pump: " << ex.what(); }
-	}
-
-	// Fires on FUN_14025B170 returns inside the chat pipeline; each call site
-	// keeps its out std::string at a different [rbp+off]. Blanking produces
-	// the normal empty-message (filtered) case.
-	static void consumeExtracted(uintptr_t rbp, intptr_t off)
-	{
-		FeatureSyncImpl* self = instance;
-		if (!self || !rbp) { return; }
-		uintptr_t ss = rbp + off;
-		char* text = hcmTextOrNull(ss);
-		if (!text) { return; }
-
-		self->onHcmMessage(text);
-		if (!self->settings->coopSyncHideChatMessages->GetValue()) { return; }
-		*(size_t*)(ss + 0x10) = 0;
-		*text = 0;
-	}
-
-	static char* hcmTextOrNull(uintptr_t ss)
-	{
-		size_t size = *(size_t*)(ss + 0x10);
-		size_t cap  = *(size_t*)(ss + 0x18);
-		char* text = cap >= 0x10 ? *(char**)ss : (char*)ss;
-		if (size < 5 || !pageReadable(text, 5) || memcmp(text, "HCM|v", 5) != 0) { return nullptr; }
-		return text;
-	}
-
-	// Record-loop extraction, out string at [rbp+0x70]
-	static void postExtractFn(SafetyHookContext& ctx)
-	{
-		try { consumeExtracted(ctx.rbp, 0x70); }
-		catch (...) {}
-	}
-
-	// History-entry extraction, out string at [rbp+0x07]
-	static void postExtractFn2(SafetyHookContext& ctx)
-	{
-		try { consumeExtracted(ctx.rbp, 0x07); }
-		catch (...) {}
-	}
-
-	// rsi = out string, already holds the original text. dil = the player's text chat filtering setting:
-	// when set, MCC replaces a text its online check called unsafe with "####". That check can flag every HCM message of a player.
-	static void skipChatFilterFn(SafetyHookContext& ctx)
-	{
-		if (!instance || !pageReadable((void*)ctx.rsi, 0x20)) { return; }
-		if (!hcmTextOrNull(ctx.rsi)) { return; }
-		ctx.rdi &= ~0xFFull;
-	}
-
-	// Null check of the local echo callback (rcx) in MCC's send function, message text at [rbp-0x38]. A null callback only skips the
-	// sender's own chat entry. Blanking the text here is not an option: MCC
-	// returns without sending when it is empty.
-	static void skipOwnEchoFn(SafetyHookContext& ctx)
-	{
-		FeatureSyncImpl* self = instance;
-		if (!self || !ctx.rbp) { return; }
-		try
-		{
-			if (!self->settings->coopSyncHideChatMessages->GetValue()) { return; }
-			if (!hcmTextOrNull(ctx.rbp - 0x38)) { return; }
-			ctx.rcx = 0;
-		}
-		catch (...) {}
-	}
-
-	void workerDrain(std::shared_ptr<std::atomic<bool>> stop) // Party API can't run inside the pump callback; all sends go through here
-	{
-		while (!stop->load())
-		{
-			Sleep(50);
-			if (queueIsEmpty()) { continue; }
-			try { drainSends(); }
-			catch (std::exception& ex) { PLOG_ERROR << "[Co-op sync] send: " << ex.what(); }
-			catch (...) { PLOG_ERROR << "[Co-op sync] send: unknown exception"; }
-		}
 	}
 
 public:
@@ -1336,7 +1218,8 @@ public:
 			{ nameof(forceDoubleRevertEvent)  , { "Force Double Revert"  , settings->forceDoubleRevertEvent  , settings->forceDoubleRevertLocked   } },
 			{ nameof(forceMissionRestartEvent), { "Force Mission Restart", settings->forceMissionRestartEvent, settings->forceMissionRestartLocked } },
 		},
-		commandLocks(getCommandLocks(*settings))
+		commandLocks(getCommandLocks(*settings)),
+		packetChannel(ptr)
 	{
 		for (const auto& [game, hook] : gameTickEventHooks)
 		{
@@ -1367,59 +1250,29 @@ public:
 
 		buildSyncedSettings();
 
-		chatManagerGlobal       = ptr->getData<std::shared_ptr<MultilevelPointer>>(nameof(chatManagerGlobal));
-		chatPumpFunction        = ptr->getData<std::shared_ptr<MultilevelPointer>>(nameof(chatPumpFunction));
-		chatExtractReturn       = ptr->getData<std::shared_ptr<MultilevelPointer>>(nameof(chatExtractReturn));
-		chatExtractReturn2      = ptr->getData<std::shared_ptr<MultilevelPointer>>(nameof(chatExtractReturn2));
-		chatEchoCallbackCheck   = ptr->getData<std::shared_ptr<MultilevelPointer>>(nameof(chatEchoCallbackCheck));
-		chatSubmitFunction      = ptr->getData<std::shared_ptr<MultilevelPointer>>(nameof(chatSubmitFunction));
-		chatSendCheckedFunction = ptr->getData<std::shared_ptr<MultilevelPointer>>(nameof(chatSendCheckedFunction));
-		chatFilterCheck         = ptr->getData<std::shared_ptr<MultilevelPointer>>(nameof(chatFilterCheck));
-		haltMaxBudget           = ptr->getData<std::shared_ptr<MultilevelPointer>>(nameof(haltMaxBudget) , GameState(GameState::Value::HaloReach));
-		haltCountDecay          = ptr->getData<std::shared_ptr<MultilevelPointer>>(nameof(haltCountDecay), GameState(GameState::Value::HaloReach));
-
-		uintptr_t submitAddress;
-		if (!chatSubmitFunction->resolve(&submitAddress)) { throw HCMInitException(std::format("chat submit function unresolved: {}", MultilevelPointer::GetLastError())); }
-		submitFn = (ChatSubmitFn)submitAddress;
+		chatManagerGlobal = ptr->getData<std::shared_ptr<MultilevelPointer>>(nameof(chatManagerGlobal));
+		chatPumpFunction  = ptr->getData<std::shared_ptr<MultilevelPointer>>(nameof(chatPumpFunction));
+		haltMaxBudget     = ptr->getData<std::shared_ptr<MultilevelPointer>>(nameof(haltMaxBudget) , GameState(GameState::Value::HaloReach));
+		haltCountDecay    = ptr->getData<std::shared_ptr<MultilevelPointer>>(nameof(haltCountDecay), GameState(GameState::Value::HaloReach));
 
 		instance = this;
-		pumpHook        = ModuleMidHook::make(L"main", chatPumpFunction       , (safetyhook::MidHookFn)&pumpHookFn      , true);
-		extractHook     = ModuleMidHook::make(L"main", chatExtractReturn      , (safetyhook::MidHookFn)&postExtractFn   , true);
-		extractHook2    = ModuleMidHook::make(L"main", chatExtractReturn2     , (safetyhook::MidHookFn)&postExtractFn2  , true);
-		echoHook        = ModuleMidHook::make(L"main", chatEchoCallbackCheck  , (safetyhook::MidHookFn)&skipOwnEchoFn   , true);
-		sendCheckedHook = ModuleMidHook::make(L"main", chatSendCheckedFunction, (safetyhook::MidHookFn)&sendCheckedFn   , true);
-		chatFilterHook  = ModuleMidHook::make(L"main", chatFilterCheck        , (safetyhook::MidHookFn)&skipChatFilterFn, true);
+		pumpHook = ModuleMidHook::make(L"main", chatPumpFunction, (safetyhook::MidHookFn)&pumpHookFn, true);
 
 		for (const auto& [name, setting] : syncedSettings) { setting.setIntercepted(true); }
 		mccStateCallback = std::make_unique<ScopedCallback<eventpp::CallbackList<void(const MCCState&)>>>(mccStateHook->getMCCStateChangedEvent(), [this](const MCCState&) { turnOffTogglesOnEntry(); });
-		std::thread([this, stop = workerStop]() { workerDrain(stop); }).detach();
-	}
-
-	// The next pump tick sends the BYE.
-	void sayBye()
-	{
-		{
-			std::lock_guard<std::mutex> lock(stateMutex);
-			if (peers.empty()) { return; }
-			isClosing = true;
-		}
-		Sleep(kByeWaitMs);
+		networkThread = std::thread([this]() { runNetwork(); });
 	}
 
 	~FeatureSyncImpl()
 	{
-		sayBye();
+		isClosing = true; // the network thread tells the others and ends
+		networkThread.join();
+		if (prepareThread.joinable()) { prepareThread.join(); }
 		mccStateCallback.reset();
 		for (const auto& [name, setting] : syncedSettings) { setting.setIntercepted(false); }
 		instance = nullptr;
-		workerStop->store(true);
 		pumpHook->setWantsToBeAttached(false);
-		extractHook->setWantsToBeAttached(false);
-		extractHook2->setWantsToBeAttached(false);
-		echoHook->setWantsToBeAttached(false);
-		sendCheckedHook->setWantsToBeAttached(false);
-		chatFilterHook->setWantsToBeAttached(false);
-		Sleep(150); // let the drain thread and in-flight hooks finish before we unmap
+		Sleep(150); // let an in-flight hook finish before we unmap
 		updateHaltLimits(1.0);
 		setCoopState(false, false);
 		setPauseLocked(false);
@@ -1441,7 +1294,7 @@ public:
 		{
 			std::lock_guard<std::mutex> lock(stateMutex);
 			bool isLoading = mccStateHook->getCurrentMCCState().currentPlayState == PlayState::Loading;
-			if (!isLoading || otherPlayers.empty()) { return false; }
+			if (!isLoading || players.empty()) { return false; }
 			showBlocked("mission loading");
 			return true;
 		}
@@ -1449,6 +1302,11 @@ public:
 		uint32_t leadTicks;
 		{
 			std::lock_guard<std::mutex> lock(stateMutex);
+			if (!isPlayerListKnown)
+			{
+				showBlocked("player list not available yet");
+				return true;
+			}
 			if (isAloneInMission()) { return false; }
 
 			if (auto blockReason = findBlockReason())
@@ -1470,20 +1328,13 @@ public:
 
 			bool isPaused = isPausedAsHost(tick);
 			leadTicks = isPaused ? 1 : getExecLeadTicks();
-			uint32_t targetTick = tick + leadTicks;
-			uint32_t seq = nextSeq++;
-			PendingExec exec{ targetTick, ownTag(), seq, command };
-			exec.wasSent      = false;
-			exec.lastSendTick = isPaused ? tick : targetTick - leadTicks / kDeliveryFraction;
+			PendingExec exec{ tick + leadTicks, ownPeerId, nextCommandSeq++, command, true, realTimeMs() };
 			if (isPaused)
 			{
-				uint64_t holdMs = (uint64_t)(std::max(kMinExecLeadSeconds, getDeliverySeconds()) * 1000);
-				exec.holdPauseUntilMs = realTimeMs() + holdMs;
-				exec.sendDeadlineMs   = exec.holdPauseUntilMs - holdMs / kDeliveryFraction;
+				exec.holdPauseUntilMs = exec.createdMs + getHoldPauseMs();
 				setPauseLocked(true);
 			}
 			pendingExec.push_back(exec);
-			queueSend(wire("EXEC|" + command, targetTick, seq));
 			updateInputLocks();
 		}
 		showCommandMessage(command, toDelayText(leadTicks));

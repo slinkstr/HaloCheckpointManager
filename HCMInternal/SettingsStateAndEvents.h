@@ -307,13 +307,6 @@ public:
 			nameof(coopSyncToggle)
 		);
 
-	std::shared_ptr<BinarySetting<bool>> coopSyncHideChatMessages = std::make_shared<BinarySetting<bool>>
-		(
-			true,
-			[](bool in) { return true; },
-			nameof(coopSyncHideChatMessages)
-		);
-
 	std::shared_ptr<BinarySetting<bool>> hideWatermarkHideMessages = std::make_shared<BinarySetting<bool>>
 		(
 			true,
@@ -2099,7 +2092,6 @@ public:
 			softCeilingOverlaySolidTransparency,
 			softCeilingOverlayWireframeTransparency,
 		coopSyncToggle,
-		coopSyncHideChatMessages,
 		hideWatermarkHideMessages,
 		advanceTicksCount,
 		injectionIgnoresChecksum,

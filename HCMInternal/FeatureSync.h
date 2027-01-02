@@ -6,7 +6,7 @@
 #include "IMCCStateHook.h"
 #include "GameTickEventHook.h"
 
-// Syncs HCM commands between co-op peers over MCC text chat (PlayFab Party).
+// Syncs HCM commands between co-op players over the connections of MCC's games.
 // Commands carry a target game tick so every peer applies them on the same tick.
 // Always owns the *RequestEvent routing: without peers, or when sync is unavailable
 // for this MCC version, requests are applied locally right away.
