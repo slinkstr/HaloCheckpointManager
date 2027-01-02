@@ -7401,16 +7401,16 @@
 			<Offset>-0x38</Offset>
 		</Version>
 		<Version Version="All" Game="Halo3">
-			<Offset>-0x140</Offset>
+			<Offset>-0x40</Offset>
 		</Version>
 		<Version Version="All" Game="Halo3ODST">
-			<Offset>-0x140</Offset>
+			<Offset>-0x40</Offset>
 		</Version>
 		<Version Version="All" Game="HaloReach">
 			<Offset>-0x44</Offset>
 		</Version>
 		<Version Version="All" Game="Halo4">
-			<Offset>-0x144</Offset>
+			<Offset>-0x44</Offset>
 		</Version>
 	</VersionedEntry>
 
