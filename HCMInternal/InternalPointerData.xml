@@ -7392,6 +7392,28 @@
 		</Version>
 	</VersionedEntry>
 
+	<!--from the first element of objectMetaDataTable back to the table's fixed capacity, which the game stores in the table header-->
+	<VersionedEntry Name="objectHeaderTableCapacityOffset" Type="int64_t">
+		<Version Version="All" Game="Halo1">
+			<Offset>-0x18</Offset>
+		</Version>
+		<Version Version="All" Game="Halo2">
+			<Offset>-0x38</Offset>
+		</Version>
+		<Version Version="All" Game="Halo3">
+			<Offset>-0x140</Offset>
+		</Version>
+		<Version Version="All" Game="Halo3ODST">
+			<Offset>-0x140</Offset>
+		</Version>
+		<Version Version="All" Game="HaloReach">
+			<Offset>-0x44</Offset>
+		</Version>
+		<Version Version="All" Game="Halo4">
+			<Offset>-0x144</Offset>
+		</Version>
+	</VersionedEntry>
+
 	<VersionedEntry Name="objectHeaderTableSizeOffset" Type="int64_t">
 		<Version Version="All" Game="Halo1">
 			<Offset>-0x8</Offset>

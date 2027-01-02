@@ -22,7 +22,12 @@ TemplatedObjectTypeOrCommon getObjectType(uintptr_t objectTypeByte)
 	return objectTypeEnum;
 }
 
-
+// Custom object datums and datums from other co-op players can have any index and salt. Unused slots have salt 0.
+static bool isInObjectTable(uintptr_t objectMetaDataTable, int64_t objectHeaderTableCapacityOffset, Datum entityDatum)
+{
+	uint16_t capacity = *(uint16_t*)(objectMetaDataTable + objectHeaderTableCapacityOffset);
+	return entityDatum.salt != 0 && entityDatum.index < capacity;
+}
 
 
 template <typename TemplatedObjectType>
@@ -37,6 +42,7 @@ private:
 	uintptr_t objectMetaDataTable_cached = 0;
 	uintptr_t objectDataTable_cached = 0;
 
+	int64_t objectHeaderTableCapacityOffset;
 	int64_t objectHeaderStride;
 	int64_t objectTypeOffset;
 	int64_t objectOffsetOffset;
@@ -64,6 +70,7 @@ public:
 			auto ptr = dicon.Resolve<PointerDataStore>().lock();
 			objectMetaDataTable = ptr->getData<std::shared_ptr<MultilevelPointer>>(nameof(objectMetaDataTable), game);
 
+			objectHeaderTableCapacityOffset = *ptr->getData<std::shared_ptr<int64_t>>(nameof(objectHeaderTableCapacityOffset), game).get();
 			objectHeaderStride = *ptr->getData<std::shared_ptr<int64_t>>(nameof(objectHeaderStride), game).get();
 			objectTypeOffset = *ptr->getData<std::shared_ptr<int64_t>>(nameof(objectTypeOffset), game).get();
 			objectOffsetOffset = *ptr->getData<std::shared_ptr<int64_t>>(nameof(objectOffsetOffset), game).get();
@@ -83,6 +90,7 @@ public:
 			if (!objectDataTable->resolve(&objectDataTable_cached)) throw HCMRuntimeException(std::format("Failed to resolve objectMetaDataTable: {}", MultilevelPointer::GetLastError()));
 		}
 
+		if (!isInObjectTable(objectMetaDataTable_cached, objectHeaderTableCapacityOffset, entityDatum)) { return false; }
 		auto ourObjectHeader = objectMetaDataTable_cached + (objectHeaderStride * entityDatum.index);
 
 		// first two bytes at object header are the salt.. confirm they match
@@ -106,6 +114,7 @@ public:
 
 
 
+		if (!isInObjectTable(objectMetaDataTable_cached, objectHeaderTableCapacityOffset, entityDatum)) { throw HCMRuntimeException(std::format("No such object: {}", entityDatum.toString())); }
 		auto ourObjectHeader = objectMetaDataTable_cached + (objectHeaderStride * entityDatum.index);
 
 		LOG_ONCE_CAPTURE(PLOG_DEBUG << "ourObjectHeader: " << ooh, ooh = ourObjectHeader);
@@ -156,6 +165,7 @@ private:
 	std::shared_ptr<MultilevelPointer> objectMetaDataTable;
 	uintptr_t objectMetaDataTable_cached = 0;
 
+	int64_t objectHeaderTableCapacityOffset;
 	int64_t objectHeaderStride;
 	int64_t objectTypeOffset;
 	int64_t objectOffsetOffset;
@@ -179,6 +189,7 @@ public:
 		auto ptr = dicon.Resolve<PointerDataStore>().lock();
 		objectMetaDataTable = ptr->getData<std::shared_ptr<MultilevelPointer>>(nameof(objectMetaDataTable), game);
 
+		objectHeaderTableCapacityOffset = *ptr->getData<std::shared_ptr<int64_t>>(nameof(objectHeaderTableCapacityOffset), game).get();
 		objectHeaderStride = *ptr->getData<std::shared_ptr<int64_t>>(nameof(objectHeaderStride), game).get();
 		objectTypeOffset = *ptr->getData<std::shared_ptr<int64_t>>(nameof(objectTypeOffset), game).get();
 		objectOffsetOffset = *ptr->getData<std::shared_ptr<int64_t>>(nameof(objectOffsetOffset), game).get();
@@ -198,6 +209,7 @@ public:
 
 		}
 
+		if (!isInObjectTable(objectMetaDataTable_cached, objectHeaderTableCapacityOffset, entityDatum)) { return false; }
 		auto ourObjectHeader = objectMetaDataTable_cached + (objectHeaderStride * entityDatum.index);
 
 		// first two bytes at object header are the salt.. confirm they match
@@ -218,10 +230,7 @@ public:
 
 		}
 
-		// TODO:: ADD SALT CHECK, check that it matches what's listed in the header table, throw if not.
-		// Maybe also add a bool isDatumValid(Datum, TemplatedOrCommonObjectType) func
-		//static_assert(true == false && "DEAR GOD BURNT DON'T FORGET");
-
+		if (!isInObjectTable(objectMetaDataTable_cached, objectHeaderTableCapacityOffset, entityDatum)) { throw HCMRuntimeException(std::format("No such object: {}", entityDatum.toString())); }
 		auto ourObjectHeader = objectMetaDataTable_cached + (objectHeaderStride * entityDatum.index);
 
 
