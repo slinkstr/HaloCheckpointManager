@@ -46,6 +46,7 @@ public:
 
 	virtual uintptr_t getHavokComponent(Datum havokDatum) override
 	{
+		if (havokDatum.isNull()) { throw HCMRuntimeException("This object has no physics"); }
 
 		LOG_ONCE_CAPTURE(PLOG_DEBUG << "havokDatum: " << hDatum, hDatum = havokDatum);
 
