@@ -19,6 +19,7 @@ private:
 	std::weak_ptr<IMCCStateHook> mccStateHookWeak;
 	std::weak_ptr<IMessagesGUI> messagesGUIWeak;
 	std::shared_ptr<RuntimeExceptionHandler> runtimeExceptions;
+	std::weak_ptr<SettingsStateAndEvents> settingsWeak;
 
 	//data
 	std::shared_ptr<MultilevelPointer> forceCoreLoadFlag;
@@ -32,8 +33,10 @@ private:
 		{
 			lockOrThrow(mccStateHookWeak, mccStateHook);
 			lockOrThrow(messagesGUIWeak, messagesGUI);
+			lockOrThrow(settingsWeak, settings);
 			if (mccStateHook->isGameCurrentlyPlaying(mGame) == false) return;
 			PLOG_DEBUG << "Force CoreLoad called";
+			if (*settings->isInCoop) { throw HCMRuntimeException("Core saves cannot be loaded in co-op, they are not synced"); }
 
 
 			byte enableFlag = 1;
@@ -62,7 +65,8 @@ public:
 		mForceCoreLoadCallbackHandle(dicon.Resolve<SettingsStateAndEvents>().lock()->forceCoreLoadEvent, [this]() {onForceCoreLoad(); }),
 		mccStateHookWeak(dicon.Resolve<IMCCStateHook>()),
 		messagesGUIWeak(dicon.Resolve<IMessagesGUI>()), 
-		runtimeExceptions(dicon.Resolve<RuntimeExceptionHandler>())
+		runtimeExceptions(dicon.Resolve<RuntimeExceptionHandler>()),
+		settingsWeak(dicon.Resolve<SettingsStateAndEvents>())
 	{
 		auto ptr = dicon.Resolve<PointerDataStore>().lock();
 		forceCoreLoadFlag = ptr->getData<std::shared_ptr<MultilevelPointer>>("forceCoreLoadFlag", mGame);

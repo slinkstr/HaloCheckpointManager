@@ -54,6 +54,7 @@ private:
 
 			if (mccStateHook->isGameCurrentlyPlaying(mGame) == false) return;
 			PLOG_DEBUG << "Attempting core inject for game: " << mGame.toString();
+			if (*settings->isInCoop) { throw HCMRuntimeException("Core saves cannot be injected in co-op, they are not synced"); }
 
 			constexpr int minimumFileLength = 10000;
 			auto currentCheckpoint = sharedMem->getInjectInfo();
