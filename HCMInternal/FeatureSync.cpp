@@ -24,6 +24,7 @@ static constexpr double   kRoundTripMultiplier = 1.25;
 static constexpr double   kMinExecLeadSeconds  = 0.5; // in game time
 static constexpr uint32_t kDeliveryFraction    = 4; // the last quarter of the lead is kept for delivery to the peers
 static constexpr double   kMaxLeadSpeed        = 10; // the game cannot reach much higher speeds, and the delay would only grow
+static constexpr uint64_t kPauseSettleMs       = 100; // without a new tick, before the game counts as paused
 
 // Reach's host kicks a client that made it halt too often or for too long. The allowed lag is counted in ticks and the
 // time on the sped-up clock, so at high game speed ordinary latency is enough to get a healthy client kicked.
@@ -48,6 +49,8 @@ private:
 		std::string command;
 		uint32_t lastSendTick = 0; // own commands only
 		bool wasSent = true;
+		uint64_t sendDeadlineMs = 0;   // both only for own commands sent while paused, where no tick passes to measure the time
+		uint64_t holdPauseUntilMs = 0;
 	};
 
 	struct SeenSequences
@@ -167,7 +170,9 @@ private:
 
 	std::atomic<bool> isClosing = false;
 
-	std::mutex stateMutex; // guards the ten members below
+	std::mutex stateMutex; // guards the twelve members below
+	uint32_t lastTick = 0;
+	uint64_t lastTickChangeMs = 0;
 	bool isEntryCheckPending = true;
 	bool isPlayerListKnown = false;
 	std::set<uint32_t> playersAtMenu; // left the mission, but MCC still lists them
@@ -264,7 +269,8 @@ private:
 		for (auto& exec : pendingExec)
 		{
 			if (exec.senderTag != ownTag() || exec.seq != seq) { continue; }
-			exec.wasSent = tick != 0 && tick <= exec.lastSendTick;
+			bool isPastDeadline = exec.sendDeadlineMs != 0 && realTimeMs() > exec.sendDeadlineMs;
+			exec.wasSent = tick != 0 && tick <= exec.lastSendTick && !isPastDeadline;
 			return exec.wasSent;
 		}
 		return false;
@@ -396,27 +402,64 @@ private:
 		return hostNetId == ownNetId;
 	}
 
-	void updateCoopState(uint32_t tick)
+	// Clients cannot run past the host, so they all still have to run the host's next tick.
+	bool isPausedAsHost(uint32_t tick) const
 	{
-		bool isAlone;
-		{
-			std::lock_guard<std::mutex> lock(stateMutex);
-			isAlone = isAloneInMission();
-		}
-		setCoopState(isSyncOn() && !isAlone, tick != 0 && !isAlone && isHosting() == false);
+		if (!settings->togglePause->GetValue() || isHosting() != true) { return false; }
+		return tick == lastTick && realTimeMs() >= lastTickChangeMs + kPauseSettleMs;
 	}
 
-	// The host does not stop right away when a client pauses, and Reach kicks the client after a while.
+	// The next tick must not run until every player has the command that is scheduled for it.
+	bool isHoldingPause() const
+	{
+		uint64_t now = realTimeMs();
+		return std::any_of(pendingExec.begin(), pendingExec.end(), [now](const PendingExec& exec) { return now < exec.holdPauseUntilMs; });
+	}
+
+	void cancelUnsentWhilePaused()
+	{
+		std::vector<PendingExec> cancelled;
+		{
+			std::lock_guard<std::mutex> lock(stateMutex);
+			uint64_t now = realTimeMs();
+			std::erase_if(pendingExec, [&](const PendingExec& exec)
+				{
+					if (exec.wasSent || exec.sendDeadlineMs == 0 || now <= exec.sendDeadlineMs) { return false; }
+					cancelled.push_back(exec);
+					return true;
+				});
+		}
+		for (const auto& exec : cancelled) { showCancelled(exec); }
+	}
+
+	void showCancelled(const PendingExec& exec) { showCommandMessage(exec.command, " cancelled, chat message failed to send."); }
+
+	void updateCoopState(uint32_t tick)
+	{
+		std::lock_guard<std::mutex> lock(stateMutex);
+		bool isAlone = isAloneInMission();
+		setCoopState(isSyncOn() && !isAlone, tick != 0 && !isAlone && isHosting() == false);
+		setPauseLocked(*settings->isCoopClient || isHoldingPause());
+	}
+
+	void setPauseLocked(bool isLocked)
+	{
+		settings->togglePause->SetInputLocked(isLocked);
+		settings->advanceTicksLocked->store(isLocked);
+	}
+
 	void setCoopState(bool isInCoop, bool isClient)
 	{
 		if (settings->isCoopClient->exchange(isClient) != isClient) { PLOG_INFO << "[Co-op sync] playing as a co-op client: " << isClient; }
-		settings->isInCoop          ->store(isInCoop);
-		settings->advanceTicksLocked->store(isClient);
+		settings->isInCoop->store(isInCoop);
 		settings->GUIShowingPausesGame   ->SetInputLocked(isInCoop || isClient);
 		settings->consoleCommandPauseGame->SetInputLocked(isInCoop || isClient);
-		settings->togglePause            ->SetInputLocked(isClient);
+	}
 
-		if (!isClient || !settings->togglePause->GetValue()) { return; }
+	// The host does not stop right away when a client pauses, and Reach kicks the client after a while.
+	void turnOffPauseAsClient()
+	{
+		if (!*settings->isCoopClient || !settings->togglePause->GetValue()) { return; }
 		settings->togglePause->ApplyValue(false);
 		showMessage("Pause turned off, only the host can pause.");
 	}
@@ -514,8 +557,7 @@ private:
 
 	double getTicksPerSecond() const { return getCurrentGame() == GameState(GameState::Value::Halo1) ? 30 : 60; }
 
-	// Message delivery takes the same real time at any game speed.
-	uint32_t getExecLeadTicks() const
+	double getDeliverySeconds() const
 	{
 		double leadSeconds = 0;
 		for (const auto& [tag, peer] : peers)
@@ -524,7 +566,13 @@ private:
 			double peerLeadSeconds = roundTripMs ? *roundTripMs / 1000.0 * kRoundTripMultiplier : kDefaultLeadSeconds;
 			leadSeconds = std::max(leadSeconds, peerLeadSeconds);
 		}
-		return (uint32_t)(getTicksPerSecond() * std::max(kMinExecLeadSeconds, leadSeconds * std::min(getGameSpeed(), kMaxLeadSpeed)));
+		return leadSeconds;
+	}
+
+	// Message delivery takes the same real time at any game speed.
+	uint32_t getExecLeadTicks() const
+	{
+		return (uint32_t)(getTicksPerSecond() * std::max(kMinExecLeadSeconds, getDeliverySeconds() * std::min(getGameSpeed(), kMaxLeadSpeed)));
 	}
 
 	std::string makeBeacon(uint64_t now)
@@ -989,7 +1037,7 @@ private:
 		{
 			if (!exec.wasSent)
 			{
-				showCommandMessage(exec.command, " cancelled, chat message failed to send.");
+				showCancelled(exec);
 				continue;
 			}
 			if (exec.targetTick != tick) { PLOG_WARNING << std::format("[Co-op sync] {} applied {} ticks late", exec.command, tick - exec.targetTick); }
@@ -1019,6 +1067,11 @@ private:
 	void trackTick(uint32_t tick)
 	{
 		std::lock_guard<std::mutex> lock(stateMutex);
+		if (tick != lastTick)
+		{
+			lastTick         = tick;
+			lastTickChangeMs = realTimeMs();
+		}
 		if (tick == 0 || !isSyncOn())
 		{
 			if (tick != 0 && !peers.empty()) { queueSend(wire("BYE")); }
@@ -1042,7 +1095,9 @@ private:
 		trackTick(tick);
 		updateHaltLimits(isSyncOn() ? getGameSpeed() : 1.0);
 		updateOtherPlayers();
+		cancelUnsentWhilePaused();
 		updateCoopState(tick);
+		turnOffPauseAsClient();
 		turnOffTogglesOnEntry();
 		updateTickSubscription();
 		updateStatus(tick);
@@ -1241,6 +1296,7 @@ public:
 		Sleep(150); // let the drain thread and in-flight hooks finish before we unmap
 		updateHaltLimits(1.0);
 		setCoopState(false, false);
+		setPauseLocked(false);
 		settings->coopSyncToggle->SetInputLocked(false);
 		for (const auto& [name, setting] : syncedSettings) { setting.setLocked(false); }
 		for (const auto& [name, action] : syncedActions)   { action.isLocked->store(false); }
@@ -1265,6 +1321,7 @@ public:
 		}
 
 		uint32_t leadTicks;
+		bool isPaused;
 		{
 			std::lock_guard<std::mutex> lock(stateMutex);
 			if (isAloneInMission()) { return false; }
@@ -1281,15 +1338,25 @@ public:
 				return true;
 			}
 
-			leadTicks = getExecLeadTicks();
+			isPaused  = isPausedAsHost(tick);
+			leadTicks = isPaused ? 1 : getExecLeadTicks();
 			uint32_t targetTick = tick + leadTicks;
 			uint32_t seq = nextSeq++;
+			PendingExec exec{ targetTick, ownTag(), seq, command };
+			exec.wasSent      = false;
+			exec.lastSendTick = isPaused ? tick : targetTick - leadTicks / kDeliveryFraction;
+			if (isPaused)
+			{
+				uint64_t holdMs = (uint64_t)(std::max(kMinExecLeadSeconds, getDeliverySeconds()) * 1000);
+				exec.holdPauseUntilMs = realTimeMs() + holdMs;
+				exec.sendDeadlineMs   = exec.holdPauseUntilMs - holdMs / kDeliveryFraction;
+				setPauseLocked(true);
+			}
+			pendingExec.push_back(exec);
 			queueSend(wire("EXEC|" + command, targetTick, seq));
-			uint32_t lastSendTick = targetTick - leadTicks / kDeliveryFraction;
-			pendingExec.push_back({ targetTick, ownTag(), seq, command, lastSendTick, false });
 			updateInputLocks();
 		}
-		showCommandMessage(command, std::format(" in {} ticks", leadTicks));
+		showCommandMessage(command, isPaused ? " on the next tick" : std::format(" in {} ticks", leadTicks));
 		return true;
 	}
 };
