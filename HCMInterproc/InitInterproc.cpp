@@ -23,8 +23,7 @@ void stateMachineLoop()
 
 uint16_t initialiseInterproc(
 	bool CPnullData,
-	int CPgame, const char* CPname, const char* CPpath, const char* CPlevelcode, const char* CPgameVersion, int CPdifficulty,
-	int SFgame, const char* SFname, const char* SFpath
+	int CPgame, const char* CPname, const char* CPpath, const char* CPlevelcode, const char* CPgameVersion, int CPdifficulty
 )
 {
 	PLOG_DEBUG << "initialising interproc";
@@ -44,8 +43,7 @@ uint16_t initialiseInterproc(
 	try
 	{
 		g_SharedMemoryExternal = std::make_unique<SharedMemoryExternal>(CPnullData,
-			CPgame, CPname, CPpath, CPlevelcode, CPgameVersion, CPdifficulty,
-			SFgame, SFname, SFpath);
+			CPgame, CPname, CPpath, CPlevelcode, CPgameVersion, CPdifficulty);
 		PLOG_INFO << "Success!";
 	}
 	catch (std::exception ex)

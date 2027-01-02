@@ -43,13 +43,8 @@ extern "C"
 			return;
 		}
 
-		PLOG_VERBOSE << "assigning selectedFolderName as " << SFname;
-		PLOG_VERBOSE << "assigning selectedFolderPath as " << SFpath;
-
-		*g_SharedMemoryExternal->selectedFolderGame = SFgame;
-		g_SharedMemoryExternal->selectedFolderName->assign(SFname);
-		g_SharedMemoryExternal->selectedFolderPath->assign(SFpath);
-
+		PLOG_VERBOSE << "assigning selected folder of game " << SFgame << " as " << SFname << ", path " << SFpath;
+		g_SharedMemoryExternal->setSelectedFolder(SFgame, SFname, SFpath);
 	}
 
 

@@ -195,44 +195,34 @@ namespace HCMExternal.ViewModels
             // Now let's try to set the selected folder to whatever folder was last selected on this tab
             if (RootSaveFolder != null)
             {
-                bool ableToSetLastFolder = false; // a flag that can be set in foreach loop and used for root folder fallback if not set
-
-                string? lastSelectedFolder = null;
-                if (Properties.Settings.Default.LastSelectedFolder != null && Properties.Settings.Default.LastSelectedFolder.Count > (int)SelectedGame)
-                {
-                    lastSelectedFolder = Properties.Settings.Default.LastSelectedFolder?[(int)SelectedGame];
-                }
-
-                if (lastSelectedFolder != null)
-                {
-                    IEnumerable<SaveFolder> flattenedTree = FlattenTree(RootSaveFolder);
-                    foreach (SaveFolder sf in flattenedTree)
-                    {
-                        // If it matches!
-                        if (sf.SaveFolderPath == lastSelectedFolder && Directory.Exists(lastSelectedFolder))
-                        {
-                            Trace.WriteLine("Resetting last selected folder to " + sf.SaveFolderPath);
-                            sf.IsSelected = true;
-                            ableToSetLastFolder = true;
-                            SelectedSaveFolder = sf;
-                            break;
-                        }
-                    }
-                }
-                if (!ableToSetLastFolder)
-                {
-                    // If we weren't able to reset it then default to root folder
-                    RootSaveFolder.IsSelected = true;
-                    SelectedSaveFolder = RootSaveFolder;
-                }
-
+                SaveFolder lastSelectedFolder = GetLastSelectedFolder(SelectedGame, RootSaveFolder);
+                lastSelectedFolder.IsSelected = true;
+                SelectedSaveFolder = lastSelectedFolder;
             }
             else
             {
                 Log.Error("Oh dear god, the root folder is null");
             }
+        }
 
+        public IReadOnlyDictionary<HaloGame, SaveFolder> GetLastSelectedFolders()
+        {
+            return Enum.GetValues<HaloGame>().ToDictionary(game => game, game =>
+            {
+                _checkpointIOService.PopulateSaveFolderTree(out SaveFolder rootFolder, game);
+                return GetLastSelectedFolder(game, rootFolder);
+            });
+        }
 
+        private static SaveFolder GetLastSelectedFolder(HaloGame game, SaveFolder rootFolder)
+        {
+            StringCollection? lastSelectedFolders = Properties.Settings.Default.LastSelectedFolder;
+            if (lastSelectedFolders == null || lastSelectedFolders.Count <= (int)game)
+            {
+                return rootFolder;
+            }
+            string? lastSelectedFolder = lastSelectedFolders[(int)game];
+            return FlattenTree(rootFolder).FirstOrDefault(folder => folder.SaveFolderPath == lastSelectedFolder) ?? rootFolder;
 
 
             IEnumerable<SaveFolder> FlattenTree(SaveFolder node)

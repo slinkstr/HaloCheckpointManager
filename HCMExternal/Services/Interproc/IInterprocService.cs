@@ -23,7 +23,7 @@ namespace HCMExternal.Services.Interproc
         public event EventHandler<InterprocErrorEventArgs> InterprocErrorHandler;
 
 
-        public void initializeSharedMemory(Checkpoint? initialCheckpoint, SaveFolder initialSaveFolder, HaloGame initialGame);
+        public void initializeSharedMemory(Checkpoint? initialCheckpoint, HaloGame initialGame, IReadOnlyDictionary<HaloGame, SaveFolder> initialSaveFolders);
         public void resetStateMachineEx();
 
         public void UpdateSharedMemCheckpoint(HaloGame game, Checkpoint? checkpoint);

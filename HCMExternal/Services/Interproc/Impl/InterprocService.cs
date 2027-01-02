@@ -1,6 +1,7 @@
 ﻿using HCMExternal.Models;
 using Serilog;
 using System;
+using System.Collections.Generic;
 using System.Runtime.InteropServices.Marshalling;
 using System.Runtime.InteropServices;
 
@@ -32,8 +33,7 @@ namespace HCMExternal.Services.Interproc.Impl
         [LibraryImport("HCMInterproc.DLL", StringMarshallingCustomType = typeof(Utf8StringMarshaller))]
         private static partial ushort initialiseInterproc(
             [MarshalAs(UnmanagedType.Bool)] bool CPnullData,
-            int CPgame, string CPname, string CPpath, string CPlevelcode, string CPgameVersion, int CPdifficulty,
-            int SFgame, string SFname, string SFpath
+            int CPgame, string CPname, string CPpath, string CPlevelcode, string CPgameVersion, int CPdifficulty
             );
 
         [LibraryImport("HCMInterproc.DLL")]
@@ -88,12 +88,21 @@ namespace HCMExternal.Services.Interproc.Impl
             queueInjectCommand();
         }
 
-        public void initializeSharedMemory(Checkpoint? cp, SaveFolder sf, HaloGame game)
+        public void initializeSharedMemory(Checkpoint? cp, HaloGame game, IReadOnlyDictionary<HaloGame, SaveFolder> saveFolders)
         {
             if (cp != null)
-                initialiseInterproc(false, game.ToInternalIndex(), cp.CheckpointName, cp.CheckpointPath, cp.LevelName ?? "", cp.GameVersion ?? "", cp.Difficulty ?? 0, game.ToInternalIndex(), sf.SaveFolderName, sf.SaveFolderPath);
+            {
+                initialiseInterproc(false, game.ToInternalIndex(), cp.CheckpointName, cp.CheckpointPath, cp.LevelName ?? "", cp.GameVersion ?? "", cp.Difficulty ?? 0);
+            }
             else
-                initialiseInterproc(true, game.ToInternalIndex(), "", "", "", "", 0, game.ToInternalIndex(), sf.SaveFolderName, sf.SaveFolderPath);
+            {
+                initialiseInterproc(true, game.ToInternalIndex(), "", "", "", "", 0);
+            }
+
+            foreach ((HaloGame folderGame, SaveFolder saveFolder) in saveFolders)
+            {
+                UpdateSharedMemSaveFolder(folderGame, saveFolder);
+            }
         }
 
 

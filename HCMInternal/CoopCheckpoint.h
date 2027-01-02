@@ -1,5 +1,4 @@
 #pragma once
-#include "GameState.h"
 #include "SyncedCommand.h"
 #include <random>
 
@@ -93,18 +92,4 @@ namespace CoopCheckpoint
 			return DumpCommand{ command.args[0], *time, *forcesCheckpoint };
 		}
 	};
-
-	inline std::string getSaveFolderName(GameState game)
-	{
-		switch (game)
-		{
-		case GameState::Value::Halo1:     return "Halo 1";
-		case GameState::Value::Halo2:     return "Halo 2";
-		case GameState::Value::Halo3:     return "Halo 3";
-		case GameState::Value::Halo3ODST: return "Halo 3 ODST";
-		case GameState::Value::HaloReach: return "Halo Reach";
-		case GameState::Value::Halo4:     return "Halo 4";
-		default: throw HCMRuntimeException(std::format("{} has no save folder", game.toString()));
-		}
-	}
 }

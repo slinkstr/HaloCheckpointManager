@@ -14,8 +14,7 @@ std::string getOwnProcessDirectory()
 
 
 SharedMemoryExternal::SharedMemoryExternal(bool CPnullData,
-	int CPgame, const char* CPname, const char* CPpath, const char* CPlevelcode, const char* CPgameVersion, int CPdifficulty,
-	int SFgame, const char* SFname, const char* SFpath)
+	int CPgame, const char* CPname, const char* CPpath, const char* CPlevelcode, const char* CPgameVersion, int CPdifficulty)
 {
 	try
 	{
@@ -51,15 +50,6 @@ SharedMemoryExternal::SharedMemoryExternal(bool CPnullData,
 		selectedCheckpointGameVersion->assign(CPgameVersion);
 		selectedCheckpointDifficulty = segment.construct<int>("selectedCheckpointDifficulty")(CPdifficulty);
 
-		PLOG_DEBUG << "SharedMemoryExternal::SharedMemoryExternal: SFname: " << SFname;
-
-		// selected folder info
-		selectedFolderGame = segment.construct<int>("selectedFolderGame")(SFgame);
-		selectedFolderName = segment.construct<shm_string>("selectedFolderName")(sa);
-		selectedFolderName->assign(SFname);
-		selectedFolderPath = segment.construct<shm_string>("selectedFolderPath")(sa);
-		selectedFolderPath->assign(SFpath);
-
 	}
 	catch (bip::interprocess_exception ex)
 	{
@@ -74,6 +64,14 @@ SharedMemoryExternal::SharedMemoryExternal(bool CPnullData,
 		
 	}
 
+}
+
+
+void SharedMemoryExternal::setSelectedFolder(int game, const char* name, const char* path)
+{
+	shm_string::allocator_type sa(segment.get_segment_manager());
+	segment.find_or_construct<shm_string>(std::format("selectedFolderName{}", game).c_str())(sa)->assign(name);
+	segment.find_or_construct<shm_string>(std::format("selectedFolderPath{}", game).c_str())(sa)->assign(path);
 }
 
 

@@ -36,21 +36,16 @@ public:
 	shm_string* selectedCheckpointGameVersion;
 	int* selectedCheckpointDifficulty;
 
-	int* selectedFolderGame;
-	shm_string* selectedFolderName;
-	shm_string* selectedFolderPath;
-
-
 	bool* injectCommandQueued;
 
 
 
 
 
-	SharedMemoryExternal(bool CPnullData, 
-		int CPgame, const char* CPname, const char* CPpath, const char* CPlevelcode, const char* CPgameVersion, int CPdifficulty,
-		int SFgame, const char* SFname, const char* SFpath);
+	SharedMemoryExternal(bool CPnullData,
+		int CPgame, const char* CPname, const char* CPpath, const char* CPlevelcode, const char* CPgameVersion, int CPdifficulty);
 
+	void setSelectedFolder(int game, const char* name, const char* path);
 
 
 

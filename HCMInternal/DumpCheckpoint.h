@@ -14,7 +14,6 @@
 #include "ModalDialogRenderer.h"
 #include "IMakeOrGetCheat.h"
 #include "GameTickEventHook.h"
-#include "DirPathContainer.h"
 #include "CoopCheckpoint.h"
 
 
@@ -48,7 +47,6 @@ private:
 	std::weak_ptr<ModalDialogRenderer> modalDialogsWeak;
 	std::weak_ptr<SettingsStateAndEvents> settingsWeak;
 	std::optional<std::weak_ptr<GameTickEventHook>> gameTickEventHookOptionalWeak;
-	std::string hcmDirPath;
 
 
 	// data
@@ -129,7 +127,8 @@ private:
 
 		auto command = CoopCheckpoint::DumpCommand::fromSyncedCommand(syncedCommand);
 		if (!command) { throw HCMRuntimeException("Bad dump command"); }
-		Dump dump{ makeCheckpointName(command->time) + "_coop", getCoopFolder(), command->id };
+		lockOrThrow(sharedMemWeak, sharedMem);
+		Dump dump{ makeCheckpointName(command->time) + "_coop", sharedMem->getDumpInfo(mImplGame), command->id };
 
 		std::lock_guard<std::mutex> lock(pendingDumpMutex);
 		if (!command->forcesCheckpoint)
@@ -180,22 +179,6 @@ private:
 		return std::format(
 			"Checkpoint_{:04}{:02}{:02}_{:02}{:02}{:02}",
 			t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond);
-	}
-
-	// Another player can start the dump while a different game is selected in this player's HCM window.
-	SelectedFolderData getCoopFolder() const
-	{
-		lockOrThrow(sharedMemWeak, sharedMem);
-		try
-		{
-			return sharedMem->getDumpInfo(mImplGame);
-		}
-		catch (HCMRuntimeException& ex)
-		{
-			PLOG_INFO << "Using the game's main save folder: " << ex.what();
-			std::string folderName = CoopCheckpoint::getSaveFolderName(mImplGame);
-			return { folderName, hcmDirPath + "Saves\\" + folderName };
-		}
 	}
 
 	std::vector<byte> readCheckpoint() const
@@ -280,8 +263,7 @@ public:
 		getMCCVerWeak(dicon.Resolve<IGetMCCVersion>()),
 		sharedMemWeak(dicon.Resolve<ISharedMemory>()),
 		modalDialogsWeak(dicon.Resolve<ModalDialogRenderer>()),
-		settingsWeak(dicon.Resolve<SettingsStateAndEvents>()),
-		hcmDirPath(dicon.Resolve<DirPathContainer>().lock()->dirPath)
+		settingsWeak(dicon.Resolve<SettingsStateAndEvents>())
 	{
 		auto ptr = dicon.Resolve<PointerDataStore>().lock();
 		mInjectRequirements = ptr->getData<std::shared_ptr<InjectRequirements>>("injectRequirements", game);

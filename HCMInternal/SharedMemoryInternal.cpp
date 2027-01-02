@@ -37,17 +37,12 @@ SelectedCheckpointData SharedMemoryInternal::getInjectInfo()
 
 SelectedFolderData SharedMemoryInternal::getDumpInfo(GameState game)
 {
-	auto* selectedFolderGame = segment.find<int>("selectedFolderGame").first;
-	auto* selectedFolderName = segment.find<shm_string>("selectedFolderName").first;
-	auto* selectedFolderPath = segment.find<shm_string>("selectedFolderPath").first;
+	int gameIndex = (int)(GameState::Value)game;
+	auto* selectedFolderName = segment.find<shm_string>(std::format("selectedFolderName{}", gameIndex).c_str()).first;
+	auto* selectedFolderPath = segment.find<shm_string>(std::format("selectedFolderPath{}", gameIndex).c_str()).first;
 
-	nullCheck(selectedFolderGame);
 	nullCheck(selectedFolderName);
 	nullCheck(selectedFolderPath);
-
-	if ((GameState)*selectedFolderGame != game)
-		throw HCMRuntimeException(std::format("Cannot dump checkpoint; Wrong game tab selected in external window! HCM Tab was {} but currently running game is {}",((GameState)*selectedFolderGame).toString(), game.toString()));
-
 
 	return SelectedFolderData
 	{
