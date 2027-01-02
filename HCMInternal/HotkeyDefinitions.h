@@ -47,7 +47,7 @@ public:
 	{
 		PLOG_DEBUG << "~HotkeyDefinitions";
 	}
-	//friend class HotkeyManager; 
+	//friend class HotkeyManager;
 	const std::map<RebindableHotkeyEnum, std::shared_ptr<EventOnPressHotkey>>& getAllEventOnPressHotkeys() { return allEventOnPressHotkeys; }
 	const std::map<RebindableHotkeyEnum, std::shared_ptr<RebindableHotkey>>& getAllRebindableHotkeys() { return allRebindableHotkeys; }
 
@@ -87,7 +87,7 @@ private:
 	{
 
 
-		
+
 		initEventOnPressHotkey(shieldInputPrinterToggleHotkey,
 		mSettings->shieldInputPrinterHotkeyEvent,
 		vsk{}),
@@ -279,7 +279,7 @@ private:
 			mSettings->switchBSPSetLoadSetEvent,
 			vsk{}),
 
-			
+
 
 
 		initEventOnPressHotkey(hideHUDToggle,
@@ -297,7 +297,7 @@ private:
 			initEventOnPressHotkey(sensDriftOverlayToggleHotkey,
 				mSettings->sensDriftOverlayToggleHotkeyEvent,
 				vsk{}),
-			
+
 
 			initEventOnPressHotkey_ignoreDisabler(commandConsoleHotkey,
 			mSettings->commandConsoleHotkeyEvent,
@@ -308,7 +308,7 @@ private:
 			mSettings->commandConsoleExecuteBufferEvent,
 			vsk{}),
 
-			
+
 		initEventOnPressHotkey(setPlayerHealth,
 		mSettings->setPlayerHealthEvent,
 		vsk{}),
@@ -489,7 +489,7 @@ private:
 
 
 
-		
+
 
 	};
 

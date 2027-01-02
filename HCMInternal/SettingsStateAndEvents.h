@@ -20,15 +20,15 @@ private:
 public:
 	SettingsStateAndEvents(std::shared_ptr<ISettingsSerialiser> serialiser)
 		: mSerialiser(serialiser)
-	{ 
+	{
 		// deserialise (load) serialisable options
-		mSerialiser->deserialise(allSerialisableOptions); 
+		mSerialiser->deserialise(allSerialisableOptions);
 
 	}
 	~SettingsStateAndEvents() {
 		PLOG_DEBUG << "~SettingsStateAndEvents()";
 		// serialise (save) serialisable options
-		mSerialiser->serialise(allSerialisableOptions); 
+		mSerialiser->serialise(allSerialisableOptions);
 	};
 
 	//	hotkeys - see HotkeyEventsLambdas for how they connect to respective toggle (they just flip the value)
@@ -63,10 +63,10 @@ public:
 	std::shared_ptr<ActionEvent> abilityMeterToggleHotkeyEvent = std::make_shared<ActionEvent>();
 	std::shared_ptr<ActionEvent> sensDriftOverlayToggleHotkeyEvent = std::make_shared<ActionEvent>();
 	std::shared_ptr<ActionEvent> shieldInputPrinterHotkeyEvent = std::make_shared<ActionEvent>();
-	
-	
 
-	
+
+
+
 	// events
 	std::shared_ptr<ActionEvent> showGUIFailures = std::make_shared<ActionEvent>();
 	std::shared_ptr<ActionEvent> advanceTicksEvent = std::make_shared<ActionEvent>();
@@ -147,13 +147,13 @@ public:
 	std::shared_ptr<ActionEvent> switchBSPLoadIndexEvent = std::make_shared<ActionEvent>();
 	std::shared_ptr<ActionEvent> switchBSPUnloadIndexEvent = std::make_shared<ActionEvent>();
 	std::shared_ptr<ActionEvent> switchBSPSetFillCurrent = std::make_shared<ActionEvent>();
-	std::shared_ptr<ActionEvent> triggerOverlayFilterStringDialogEvent = std::make_shared<ActionEvent>(); 
+	std::shared_ptr<ActionEvent> triggerOverlayFilterStringDialogEvent = std::make_shared<ActionEvent>();
 	std::shared_ptr<ActionEvent> triggerOverlayFilterStringCopyEvent = std::make_shared<ActionEvent>();
 	std::shared_ptr<ActionEvent> triggerOverlayFilterStringPasteEvent = std::make_shared<ActionEvent>();
 	std::shared_ptr<ActionEvent> getPlayerDatumEvent = std::make_shared<ActionEvent>();
 	std::shared_ptr<ActionEvent> sensResetCountsEvent = std::make_shared<ActionEvent>();
 
-	
+
 
 	// waypoint events (delete, edit)
 	std::shared_ptr<WaypointAndListEvent> deleteWaypointEvent = std::make_shared<WaypointAndListEvent>();
@@ -480,7 +480,7 @@ public:
 		);
 
 
-	
+
 
 	std::shared_ptr<BinarySetting<uint32_t>> getObjectAddressDWORD = std::make_shared<BinarySetting<uint32_t>>
 		(
@@ -858,7 +858,7 @@ public:
 
 	std::shared_ptr<BinarySetting<float>> display2DInfoFontSize = std::make_shared<BinarySetting<float>>
 		(
-			16.f, 
+			16.f,
 			[](int in) { return in > 6.f ; },
 			nameof(display2DInfoFontSize)
 		);
@@ -866,7 +866,7 @@ public:
 	std::shared_ptr<BinarySetting<SimpleMath::Vector4>> display2DInfoFontColour = std::make_shared<BinarySetting<SimpleMath::Vector4>>
 		(
 			SimpleMath::Vector4{1.00f, 0.60f, 0.25f, 1.00f}, // a nice orange colour that matches the rest of the gui
-			[](SimpleMath::Vector4 in) { return in.x >= 0 && in.y >= 0 && in.z >= 0 && in.w >= 0 && in.x <= 1 && in.y <= 1 && in.z <= 1 && in.w <= 1; }, // range 0.f ... 1.f 
+			[](SimpleMath::Vector4 in) { return in.x >= 0 && in.y >= 0 && in.z >= 0 && in.w >= 0 && in.x <= 1 && in.y <= 1 && in.z <= 1 && in.w <= 1; }, // range 0.f ... 1.f
 			nameof(display2DInfoFontColour)
 		);
 
@@ -972,12 +972,12 @@ public:
 			nameof(freeCameraTeleportToCameraSlightlyBehind)
 		);
 
-	
+
 
 	std::shared_ptr<BinarySetting<float>> freeCameraUserInputCameraTranslationSpeedChangeFactor = std::make_shared<BinarySetting<float>>
 		(
 			1.5f,
-			[](float in) { return in > 1.f; }, // 
+			[](float in) { return in > 1.f; }, //
 			nameof(freeCameraUserInputCameraTranslationSpeedChangeFactor)
 		);
 
@@ -1012,7 +1012,7 @@ public:
 	std::shared_ptr<BinarySetting<float>> freeCameraUserInputCameraBaseFOV = std::make_shared<BinarySetting<float>>
 		(
 			90.f,
-			[](float in) { return in > 0.f && in < 180.f; }, 
+			[](float in) { return in > 0.f && in < 180.f; },
 			nameof(freeCameraUserInputCameraBaseFOV)
 		);
 
@@ -1022,8 +1022,8 @@ public:
 			3.f,
 			[](float in) { return true; }, // if the user wants to have a negative speed that's their perogative
 			nameof(freeCameraUserInputCameraTranslationSpeed)
-		); 
-	
+		);
+
 	std::shared_ptr<BinarySetting<SettingsEnums::FreeCameraInterpolationTypesEnum>> freeCameraUserInputCameraTranslationInterpolator = std::make_shared<BinarySetting<SettingsEnums::FreeCameraInterpolationTypesEnum>>
 		(
 			SettingsEnums::FreeCameraInterpolationTypesEnum::Linear,
@@ -1592,7 +1592,7 @@ public:
 	std::shared_ptr<BinarySetting<SimpleMath::Vector4>> triggerOverlayCheckMissColor = std::make_shared<BinarySetting<SimpleMath::Vector4>>
 		(
 			SimpleMath::Vector4{1.0f, 1.0f, 0.0f, 1.0f}, // yellow
-			[](SimpleMath::Vector4 in) { return  in.w >= 0.05f; }, 
+			[](SimpleMath::Vector4 in) { return  in.w >= 0.05f; },
 			nameof(triggerOverlayCheckMissColor)
 		);
 
@@ -1728,9 +1728,9 @@ public:
 	std::shared_ptr<BinarySetting<float>> renderDistance3D = std::make_shared<BinarySetting<float>>
 		(
 			1000.f,
-			[](float in) { return in >= 0.1f; }, 
+			[](float in) { return in >= 0.1f; },
 			nameof(renderDistance3D)
-		); 
+		);
 
 	std::shared_ptr<BinarySetting<bool>> abilityMeterOverlayToggle = std::make_shared<BinarySetting<bool>>
 		(
@@ -1739,7 +1739,7 @@ public:
 			nameof(abilityMeterOverlayToggle)
 		);
 
-	
+
 		std::shared_ptr<BinarySetting<bool>> abilityMeterHeroAssistToggle = std::make_shared<BinarySetting<bool>>
 		(
 			true,
@@ -1771,21 +1771,21 @@ public:
 	std::shared_ptr<BinarySetting<SimpleMath::Vector4>> abilityMeterAbilityBackgroundColor = std::make_shared<BinarySetting<SimpleMath::Vector4>>
 		(
 			SimpleMath::Vector4{0.0f, 0.0f, 0.0f, 0.f}, // transparent
-			[](SimpleMath::Vector4 in) { return in.x >= 0 && in.y >= 0 && in.z >= 0 && in.w >= 0 && in.x <= 1 && in.y <= 1 && in.z <= 1 && in.w <= 1; }, // range 0.f ... 1.f 
+			[](SimpleMath::Vector4 in) { return in.x >= 0 && in.y >= 0 && in.z >= 0 && in.w >= 0 && in.x <= 1 && in.y <= 1 && in.z <= 1 && in.w <= 1; }, // range 0.f ... 1.f
 			nameof(abilityMeterAbilityBackgroundColor)
 		);
 
 	std::shared_ptr<BinarySetting<SimpleMath::Vector4>> abilityMeterAbilityForegroundColor = std::make_shared<BinarySetting<SimpleMath::Vector4>>
 		(
-			SimpleMath::Vector4{0.3f, 0.3f, 1.0f, 0.7f}, // blue 
-			[](SimpleMath::Vector4 in) { return in.x >= 0 && in.y >= 0 && in.z >= 0 && in.w >= 0 && in.x <= 1 && in.y <= 1 && in.z <= 1 && in.w <= 1; }, // range 0.f ... 1.f 
+			SimpleMath::Vector4{0.3f, 0.3f, 1.0f, 0.7f}, // blue
+			[](SimpleMath::Vector4 in) { return in.x >= 0 && in.y >= 0 && in.z >= 0 && in.w >= 0 && in.x <= 1 && in.y <= 1 && in.z <= 1 && in.w <= 1; }, // range 0.f ... 1.f
 			nameof(abilityMeterAbilityForegroundColor)
 		);
 
 	std::shared_ptr<BinarySetting<SimpleMath::Vector4>> abilityMeterAbilityHighlightColor = std::make_shared<BinarySetting<SimpleMath::Vector4>>
 		(
 			SimpleMath::Vector4{0.4f, 0.7f, 1.0f, 1.f}, // blue but more opaque
-			[](SimpleMath::Vector4 in) { return in.x >= 0 && in.y >= 0 && in.z >= 0 && in.w >= 0 && in.x <= 1 && in.y <= 1 && in.z <= 1 && in.w <= 1; }, // range 0.f ... 1.f 
+			[](SimpleMath::Vector4 in) { return in.x >= 0 && in.y >= 0 && in.z >= 0 && in.w >= 0 && in.x <= 1 && in.y <= 1 && in.z <= 1 && in.w <= 1; }, // range 0.f ... 1.f
 			nameof(abilityMeterAbilityHighlightColor)
 		);
 
@@ -1821,21 +1821,21 @@ public:
 	std::shared_ptr<BinarySetting<SimpleMath::Vector4>> abilityMeterCooldownBackgroundColor = std::make_shared<BinarySetting<SimpleMath::Vector4>>
 		(
 			SimpleMath::Vector4{0.0f, 0.0f, 0.0f, 0.f}, // transparent
-			[](SimpleMath::Vector4 in) { return in.x >= 0 && in.y >= 0 && in.z >= 0 && in.w >= 0 && in.x <= 1 && in.y <= 1 && in.z <= 1 && in.w <= 1; }, // range 0.f ... 1.f 
+			[](SimpleMath::Vector4 in) { return in.x >= 0 && in.y >= 0 && in.z >= 0 && in.w >= 0 && in.x <= 1 && in.y <= 1 && in.z <= 1 && in.w <= 1; }, // range 0.f ... 1.f
 			nameof(abilityMeterCooldownBackgroundColor)
 		);
 
 	std::shared_ptr<BinarySetting<SimpleMath::Vector4>> abilityMeterCooldownForegroundColor = std::make_shared<BinarySetting<SimpleMath::Vector4>>
 		(
-			SimpleMath::Vector4{0.3f, 0.3f, 1.0f, 0.7f}, // blue 
-			[](SimpleMath::Vector4 in) { return in.x >= 0 && in.y >= 0 && in.z >= 0 && in.w >= 0 && in.x <= 1 && in.y <= 1 && in.z <= 1 && in.w <= 1; }, // range 0.f ... 1.f 
+			SimpleMath::Vector4{0.3f, 0.3f, 1.0f, 0.7f}, // blue
+			[](SimpleMath::Vector4 in) { return in.x >= 0 && in.y >= 0 && in.z >= 0 && in.w >= 0 && in.x <= 1 && in.y <= 1 && in.z <= 1 && in.w <= 1; }, // range 0.f ... 1.f
 			nameof(abilityMeterCooldownForegroundColor)
 		);
 
 	std::shared_ptr<BinarySetting<SimpleMath::Vector4>> abilityMeterCooldownHighlightColor = std::make_shared<BinarySetting<SimpleMath::Vector4>>
 		(
 			SimpleMath::Vector4{0.4f, 0.7f, 1.0f, 1.f}, // blue but lighter and more opaque
-			[](SimpleMath::Vector4 in) { return in.x >= 0 && in.y >= 0 && in.z >= 0 && in.w >= 0 && in.x <= 1 && in.y <= 1 && in.z <= 1 && in.w <= 1; }, // range 0.f ... 1.f 
+			[](SimpleMath::Vector4 in) { return in.x >= 0 && in.y >= 0 && in.z >= 0 && in.w >= 0 && in.x <= 1 && in.y <= 1 && in.z <= 1 && in.w <= 1; }, // range 0.f ... 1.f
 			nameof(abilityMeterCooldownHighlightColor)
 		);
 
@@ -1900,7 +1900,7 @@ public:
 	std::shared_ptr<BinarySetting<SimpleMath::Vector4>> changeOOBBackgroundColor = std::make_shared<BinarySetting<SimpleMath::Vector4>>
 		(
 			SimpleMath::Vector4{0.235f, 0.106f, 0.553f, 1.f}, // default value used by halo 3
-			[](SimpleMath::Vector4 in) { return in.x >= 0 && in.y >= 0 && in.z >= 0 && in.w >= 0 && in.x <= 1 && in.y <= 1 && in.z <= 1 && in.w <= 1; }, // range 0.f ... 1.f 
+			[](SimpleMath::Vector4 in) { return in.x >= 0 && in.y >= 0 && in.z >= 0 && in.w >= 0 && in.x <= 1 && in.y <= 1 && in.z <= 1 && in.w <= 1; }, // range 0.f ... 1.f
 			nameof(changeOOBBackgroundColor)
 		);
 
@@ -1912,7 +1912,7 @@ public:
 			nameof(disableFogToggle)
 		);
 
-	
+
 
 		std::shared_ptr<BinarySetting<bool>> sensDriftOverlayToggle = std::make_shared<BinarySetting<bool>>
 		(
@@ -1977,7 +1977,7 @@ public:
 			nameof(sensCountTurnsToggle)
 		);
 
-	
+
 
 	std::shared_ptr<BinarySetting<bool>> sensResetCountOnRevertToggle = std::make_shared<BinarySetting<bool>>
 		(
@@ -2011,7 +2011,7 @@ public:
 	std::shared_ptr<BinarySetting<SimpleMath::Vector4>> sensFontColour = std::make_shared<BinarySetting<SimpleMath::Vector4>>
 		(
 			SimpleMath::Vector4{1.00f, 0.60f, 0.25f, 1.00f}, // a nice orange colour that matches the rest of the gui
-			[](SimpleMath::Vector4 in) { return in.x >= 0 && in.y >= 0 && in.z >= 0 && in.w >= 0 && in.x <= 1 && in.y <= 1 && in.z <= 1 && in.w <= 1; }, // range 0.f ... 1.f 
+			[](SimpleMath::Vector4 in) { return in.x >= 0 && in.y >= 0 && in.z >= 0 && in.w >= 0 && in.x <= 1 && in.y <= 1 && in.z <= 1 && in.w <= 1; }, // range 0.f ... 1.f
 			nameof(sensFontColour)
 		);
 
@@ -2109,11 +2109,11 @@ public:
 			injectCoreDifficultyCheck,
 		autonameCoresaves,
 		dumpCoreForcesSave,
-		invulnerabilityNPCToggle, 
-		speedhackSetting, 
-		GUIShowingFreesCursor, 
-		GUIShowingBlocksInput, 
-		GUIShowingPausesGame, 
+		invulnerabilityNPCToggle,
+		speedhackSetting,
+		GUIShowingFreesCursor,
+		GUIShowingBlocksInput,
+		GUIShowingPausesGame,
 		pauseAlsoBlocksInput,
 		pauseAlsoFreesCursor,
 		getObjectAddressDWORD,

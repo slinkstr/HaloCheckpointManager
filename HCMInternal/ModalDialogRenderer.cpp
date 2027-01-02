@@ -9,7 +9,7 @@ class ModalDialogRenderer::ModalDialogRendererImpl
 private:
 
 		std::shared_ptr<IModalDialog> currentOpenDialog; // null when not rendering a dialog
-	
+
 
 		ScopedCallback<RenderEvent> mImGuiRenderCallbackHandle;
 		void onImGuiRenderEvent(SimpleMath::Vector2 screenSize)
@@ -90,7 +90,7 @@ public:
 			{
 				Sleep(10); // wait for dialog to close
 			}
-	
+
 		}
 
 		PLOG_DEBUG << "Closing dialog!";

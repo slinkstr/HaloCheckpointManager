@@ -14,7 +14,7 @@ const std::map <GUIElementEnum, std::vector<OptionalCheatEnum>> GUIRequiredServi
 	{GUIElementEnum::GUIShowingBlocksInput,
 			{OptionalCheatEnum::ToggleBlockInput}
 	},
-	// Above elements don't directly use the optionalCheat but rather the control service container directly. 
+	// Above elements don't directly use the optionalCheat but rather the control service container directly.
 	// But the optionalCheats only successfully construct when the control services do.
 
 	{GUIElementEnum::togglePauseGUI,
@@ -41,24 +41,24 @@ const std::map <GUIElementEnum, std::vector<OptionalCheatEnum>> GUIRequiredServi
 			{OptionalCheatEnum::DisableBarriers}
 	},
 
-	{GUIElementEnum::forceCheckpointGUI, 
-			{OptionalCheatEnum::ForceCheckpoint} 
+	{GUIElementEnum::forceCheckpointGUI,
+			{OptionalCheatEnum::ForceCheckpoint}
 	},
 	{GUIElementEnum::forceRevertGUI,
-			{OptionalCheatEnum::ForceRevert} 
+			{OptionalCheatEnum::ForceRevert}
 	},
 	{GUIElementEnum::forceDoubleRevertGUI,
-			{OptionalCheatEnum::ForceDoubleRevert} 
+			{OptionalCheatEnum::ForceDoubleRevert}
 	},
 	{GUIElementEnum::forceCoreSaveGUI,
-			{OptionalCheatEnum::ForceCoreSave} 
+			{OptionalCheatEnum::ForceCoreSave}
 	},
 	{GUIElementEnum::forceCoreLoadGUI,
-			{OptionalCheatEnum::ForceCoreLoad} 
+			{OptionalCheatEnum::ForceCoreLoad}
 	},
 
 	{GUIElementEnum::injectCheckpointGUI,
-			{OptionalCheatEnum::InjectCheckpoint} 
+			{OptionalCheatEnum::InjectCheckpoint}
 	},
 	{GUIElementEnum::injectCheckpointForcesRevert,
 			{OptionalCheatEnum::InjectCheckpoint, OptionalCheatEnum::ForceRevert}
@@ -76,7 +76,7 @@ const std::map <GUIElementEnum, std::vector<OptionalCheatEnum>> GUIRequiredServi
 			{OptionalCheatEnum::InjectCheckpoint, OptionalCheatEnum::ForceRevert, OptionalCheatEnum::IgnoreCheckpointChecksum}
 	},
 	{GUIElementEnum::dumpCheckpointGUI,
-			{OptionalCheatEnum::DumpCheckpoint} 
+			{OptionalCheatEnum::DumpCheckpoint}
 	},
 	{GUIElementEnum::dumpCheckpointAutonameGUI,
 			{OptionalCheatEnum::DumpCheckpoint}
@@ -85,7 +85,7 @@ const std::map <GUIElementEnum, std::vector<OptionalCheatEnum>> GUIRequiredServi
 			{OptionalCheatEnum::DumpCheckpoint, OptionalCheatEnum::ForceCheckpoint}
 	},
 	{GUIElementEnum::injectCoreGUI,
-			{OptionalCheatEnum::InjectCore} 
+			{OptionalCheatEnum::InjectCore}
 	},
 	{GUIElementEnum::injectCoreForcesRevert,
 			{OptionalCheatEnum::InjectCore, OptionalCheatEnum::ForceCoreLoad}
@@ -100,7 +100,7 @@ const std::map <GUIElementEnum, std::vector<OptionalCheatEnum>> GUIRequiredServi
 			{OptionalCheatEnum::InjectCore, OptionalCheatEnum::GetCurrentDifficulty}
 	},
 	{GUIElementEnum::dumpCoreGUI,
-			{OptionalCheatEnum::DumpCore} 
+			{OptionalCheatEnum::DumpCore}
 	},
 	{GUIElementEnum::dumpCoreAutonameGUI,
 			{OptionalCheatEnum::DumpCore}
@@ -116,12 +116,12 @@ const std::map <GUIElementEnum, std::vector<OptionalCheatEnum>> GUIRequiredServi
 	{OptionalCheatEnum::ForceMissionRestart}
 	},
 
-	
+
 	{GUIElementEnum::speedhackGUI,
-			{OptionalCheatEnum::Speedhack} 
+			{OptionalCheatEnum::Speedhack}
 	},
 	{GUIElementEnum::invulnGUI,
-			{OptionalCheatEnum::Invulnerability} 
+			{OptionalCheatEnum::Invulnerability}
 	},
 	{ GUIElementEnum::invulnerabilitySettingsSubheading,
 	{OptionalCheatEnum::Invulnerability}
@@ -533,8 +533,8 @@ const std::vector<std::pair< GUIElementEnum, GameState>> GUIRequiredServices::to
 
 #define MAKE_GAMESTATE(s, data, game) GameState::Value::game
 #define MAKE_MAPSET(element, games) {GUIElementEnum::element, {BOOST_PP_SEQ_ENUM(BOOST_PP_SEQ_TRANSFORM(MAKE_GAMESTATE, _, games))} },
-#define MAKE_MAPSET_SET(r, d, i, seq) 	MAKE_MAPSET(BOOST_PP_TUPLE_ELEM(0, seq), BOOST_PP_TUPLE_TO_SEQ(BOOST_PP_TUPLE_ELEM(1, seq))) 
-#define MAKE_ALL_MAPSET(seq) BOOST_PP_SEQ_FOR_EACH_I(MAKE_MAPSET_SET, _, seq) 
+#define MAKE_MAPSET_SET(r, d, i, seq) 	MAKE_MAPSET(BOOST_PP_TUPLE_ELEM(0, seq), BOOST_PP_TUPLE_TO_SEQ(BOOST_PP_TUPLE_ELEM(1, seq)))
+#define MAKE_ALL_MAPSET(seq) BOOST_PP_SEQ_FOR_EACH_I(MAKE_MAPSET_SET, _, seq)
 
 const std::map<GUIElementEnum, std::set<GameState>> GUIRequiredServices::supportedGamesPerGUIElement =
 {

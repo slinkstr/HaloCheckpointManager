@@ -155,14 +155,14 @@ public:
 
 		lockOrThrow(messagesGUIWeak, messages);
 		messages->addMessage(std::format("Loaded BSP Set: {}", bspSet.to_string().substr(bspSet.to_string().find('1'))));
-		
+
 	}
 	void UnloadBSPByIndex(int BSPindex)
 	{
 		lockOrThrow(getCurrentBSPSetWeak, getCurrentBSPSet);
 		auto maxIndex = getCurrentBSPSet->getMaxBSPIndex();
-		
-		if (BSPindex > maxIndex) 
+
+		if (BSPindex > maxIndex)
 			throw HCMRuntimeException(std::format("BSPIndex {} exceeded max index of {}", BSPindex, maxIndex));
 
 		auto bspSet = getCurrentBSPSet->getCurrentBSPSet();

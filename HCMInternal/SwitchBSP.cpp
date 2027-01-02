@@ -34,7 +34,7 @@ class SwitchBSPImpl : public ISwitchBSPImpl
 			PLOG_DEBUG << "onSwitchBSPEvent";
 			lockOrThrow(mccStateHookWeak, mccStateHook);
 			if (mccStateHook->isGameCurrentlyPlaying(mGame) == false) return;
-			 
+
 			lockOrThrow(settingsWeak, settings);
 			settings->syncedCommandRequestEvent->operator()(mGame, SyncedCommand::make(SyncedCommandType::bsp, settings->switchBSPIndex->GetValue()));
 		}

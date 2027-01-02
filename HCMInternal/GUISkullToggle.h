@@ -12,7 +12,7 @@ private:
 	std::weak_ptr<SettingsStateAndEvents> mSettingsWeak;
 
 
-	struct skullRenderInfo 
+	struct skullRenderInfo
 	{
 		std::string displayName;
 		std::string toolTip;
@@ -80,7 +80,7 @@ public:
 
 		auto mSettings = mSettingsWeak.lock();
 		if (!mSettings) { PLOG_ERROR << "bad mSettings weak ptr"; return; }
-		
+
 		ImGui::BeginChild(mHeadingText.c_str(), { 500 - mLeftMargin, currentHeight - GUISpacing });
 
 
@@ -97,12 +97,12 @@ public:
 			// tell optional cheat service to update bit bools
 			mSettings->updateSkullBitBoolCollectionEvent->operator()(mImplGame);
 			ImGui::Text("Note: skull state is saved/loaded by checkpoints");
-			
+
 			if (mSettings->skullBitBoolCollectionInUse) // await update if necessary
 			{
 				mSettings->skullBitBoolCollectionInUse.wait(true);
 			}
-			
+
 			// lock it
 			ScopedAtomicBool lock(mSettings->skullBitBoolCollectionInUse);
 
@@ -122,7 +122,7 @@ public:
 
 				ImGui::BeginTable("skullTable", 2, ImGuiTableFlags_RowBg); // return value is whether or not it's clipped
 
-				// render each available skull toggle 
+				// render each available skull toggle
 				for (auto& [skullEnumKey, bitBoolPointer] : mSettings->skullBitBoolCollection)
 				{
 					ImGui::TableNextColumn();
@@ -150,10 +150,10 @@ public:
 					}
 				}
 				ImGui::EndTable();
-				
-				
+
+
 			}
-			
+
 
 
 			ImGui::TreePop();

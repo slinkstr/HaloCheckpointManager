@@ -85,7 +85,7 @@ private:
 			{
 				requestLaunchRelativeToPlayer(settings->forceLaunchRelativeVec3->GetValue(), datumToLaunch);
 			}
-			
+
 
 		}
 		catch (HCMRuntimeException ex)
@@ -176,7 +176,7 @@ void ForceLaunchSimple::requestLaunchRelativeToPlayer(SimpleMath::Vector3 coords
 	{
 		std::cos(playerViewAngle.y) * std::cos(playerViewAngle.x),
 		std::cos(playerViewAngle.y) * std::sin(playerViewAngle.x),
-		std::sin(playerViewAngle.y) 
+		std::sin(playerViewAngle.y)
 	};
 
 	normalisedLookDirForward.Normalize();

@@ -67,7 +67,7 @@ public:
 		std::string binaryString = ss.str() ;
 
 		binaryString.erase(0, binaryString.find_first_not_of('0')); // eliminate leading zeros
-		
+
 
 		if (ImGui::InputText(mInputLabel.c_str(), &binaryString))
 		{

@@ -237,7 +237,7 @@ void HCMInternalGUI::primaryRender()
 		ImGui::PopStyleColor();
 
 		if (areContentsVisible)  //only bother rendering children if it's not collapsed
-		{	
+		{
 			mGUIMCCState.render(); // render header
 
 			// Tell all the current-games GUI elements to render themselves

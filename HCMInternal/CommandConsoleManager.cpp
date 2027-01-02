@@ -29,7 +29,7 @@ private:
 	// events we'll subscribe to when console is open
 	std::shared_ptr<RenderEvent> renderEvent;
 	std::optional<std::shared_ptr<ObservedEvent<HSOutputEvent>>> haloScriptOutputEvent;
-	
+
 
 
 	// injected services
@@ -133,9 +133,9 @@ private:
 
 
 				}
-				
+
 			}
-				
+
 		}
 		catch (HCMRuntimeException ex)
 		{

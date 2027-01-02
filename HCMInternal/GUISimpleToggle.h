@@ -23,7 +23,7 @@ public:
 
 	void render(HotkeyRenderer& hotkeyRenderer) override
 	{
-		
+
 
 		auto mOptionToggle = mOptionToggleWeak.lock();
 		if (!mOptionToggle)

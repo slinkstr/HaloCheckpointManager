@@ -320,7 +320,7 @@ void ForceTeleportSimple::requestTeleportRelativeToPlayer(SimpleMath::Vector3 co
 	auto normalisedLookDirUp = normalisedLookDirRight.Cross(normalisedLookDirForward);
 
 	normalisedLookDirUp.Normalize();
-	
+
 	SimpleMath::Vector3 offset = (normalisedLookDirForward * coords.x) // forward component of user input
 		+ (normalisedLookDirRight * coords.y) // right component of user input
 		+ (normalisedLookDirUp * coords.z); // up component of user input

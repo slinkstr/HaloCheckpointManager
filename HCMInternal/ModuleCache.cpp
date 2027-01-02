@@ -50,7 +50,7 @@ bool ModuleCache::addModuleToCache(const std::wstring& moduleName, HMODULE modul
 		ModuleCache::mCache.emplace(moduleName, info);
 		return true;
 	}
-	else 
+	else
 	{
 		return false;
 	}

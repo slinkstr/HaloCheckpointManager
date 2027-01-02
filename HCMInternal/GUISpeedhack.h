@@ -18,7 +18,7 @@ public:
 
 	void render(HotkeyRenderer& hotkeyRenderer) override
 	{
-		
+
 
 		auto mSettings = mSettingsWeak.lock();
 		if (!mSettings)

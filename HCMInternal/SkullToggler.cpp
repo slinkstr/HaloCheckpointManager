@@ -86,7 +86,7 @@ private:
 			try
 			{
 				lockOrThrow(settingsWeak, settings);
-				
+
 				if (settings->skullBitBoolCollectionInUse) // wait atomic bool
 				{
 					settings->skullBitBoolCollectionInUse.wait(true);
@@ -111,7 +111,7 @@ private:
 			{
 				runtimeExceptions->handleMessage(ex);
 			}
-			
+
 		}
 
 	}
@@ -191,7 +191,7 @@ private:
 
 public:
 	SkullTogglerImpl(GameState gameImpl, IDIContainer& dicon)
-		: 
+		:
 		mGame(gameImpl),
 		updateSkullBitBoolCollectionEventCallback(dicon.Resolve<SettingsStateAndEvents>().lock()->updateSkullBitBoolCollectionEvent, [this](GameState g) { onUpdateSkullBitBoolCollectionEvent(g); }),
 		mccStateHookWeak(dicon.Resolve<IMCCStateHook>()),

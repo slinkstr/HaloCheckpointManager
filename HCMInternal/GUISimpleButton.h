@@ -24,7 +24,7 @@ public:
 
 	void render(HotkeyRenderer& hotkeyRenderer) override
 	{
-		
+
 
 		auto mEventToFire = mEventToFireWeak.lock();
 		if (!mEventToFire)

@@ -7,7 +7,7 @@
 		<Entry>1.2094.0.0</Entry> <!--Season 5-->
 		<Entry>1.2448.0.0</Entry> <!--Season 7-->
 		<Entry>1.2645.0.0</Entry> <!--Season 8-->
-		<Entry>1.2904.0.0</Entry> 
+		<Entry>1.2904.0.0</Entry>
 		<Entry>1.3272.0.0</Entry>
 		<Entry>1.3385.0.0</Entry>
 		<Entry>1.3528.0.0</Entry>
@@ -163,7 +163,7 @@
 				<Offset>0x68</Offset>
 			</Offsets>
 		</Version>
-		
+
 		<Version Version="1.2448.0.0" ProcessType="Steam">
 			<Offsets>
 				<Offset>0x03A285C0</Offset>
@@ -245,7 +245,7 @@
 				<Offset>0x2B730</Offset>
 			</Offsets>
 		</Version>
-		
+
 		<Version Version="1.2448.0.0" ProcessType="Steam">
 			<Offsets>
 				<Offset>0x03A25000</Offset>
@@ -306,7 +306,7 @@
 				<Offset>0x1911B67</Offset>
 			</Offsets>
 		</Version>
-		
+
 		<Version Version="1.2448.0.0" ProcessType="Steam">
 			<Offsets>
 				<Offset>0x1D8712</Offset>
@@ -499,7 +499,7 @@
 	</VersionedEntry>
 
 
-	<!--check what writes 1 to loadIndicator when doing a real start from resume or menu. 
+	<!--check what writes 1 to loadIndicator when doing a real start from resume or menu.
 	Should be a "LoadingScreen" lea nearby. Put it right after loadIndicator written.
 	-->
 	<VersionedEntry Name="gameLoadStartFunction" Type="MultilevelPointer::ExeOffset">
@@ -641,8 +641,8 @@
 	<!-- #region control-->
 	<!--scan wr "00 00 00 00 00 00 01 01 01" while unpaused, then "01 ** ** ** ** ** ** ** **" while paused. check what accesses, one of these funcs that cmps to register is it.-->
 	<!--ALT: scan wr "54 4C 00 00 00 00 00 00 27 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00". the lock cmpxchg that accesses it is around 0x89 behind our je -->
-	
-	
+
+
 	<VersionedEntry Name="shouldCursorBeFreeFunction" Type="MultilevelPointer::ExeOffset">
 		<Version Version="1.2094.0.0" ProcessType="Steam">
 			<Offsets>
@@ -761,7 +761,7 @@
 
 	<!--same as above, it's one of those funcs that accesses the pause flag.
 	ALT: scan nw "48 85 d2 ** ** 4c 8d 40 18" put it on the test rdx, rdx
-	ALT: scan nw "24 fc c0 e0 05". and, shl. scroll up a bit, need to find a branch that skips a particular call (mov [rax + 18], 00000100 - lea r8, [rax + 18] - add rcx, 20) 
+	ALT: scan nw "24 fc c0 e0 05". and, shl. scroll up a bit, need to find a branch that skips a particular call (mov [rax + 18], 00000100 - lea r8, [rax + 18] - add rcx, 20)
 	-->
 	<VersionedEntry Name="blockGameKeyboardInputFunction" Type="MultilevelPointer::ExeOffset">
 		<Version Version="1.2094.0.0" ProcessType="Steam">
@@ -769,7 +769,7 @@
 				<Offset>0x1BA2CAA</Offset>
 			</Offsets>
 		</Version>
-		
+
 		<Version Version="1.2448.0.0" ProcessType="Steam">
 			<Offsets>
 				<Offset>0x8508DB</Offset>
@@ -818,7 +818,7 @@
 		<Version Version="1.2094.0.0" ProcessType="Steam">
 			<Data>0x90, 0x90, 0x90, 0x90, 0x90</Data>
 		</Version>
-		
+
 		<Version Version="1.2448.0.0" ProcessType="Steam">
 			<Data>0x48, 0x31, 0xD2</Data>
 		</Version>
@@ -934,7 +934,7 @@
 		<Version Version="1.3528.0.0" ProcessType="Steam">
 			<Data>0x90, 0x90, 0x90, 0x90, 0x90, 0x90, 0x90, 0x90, 0x90</Data>
 		</Version>
-		
+
 		<Version Version="1.3528.0.0" ProcessType="WinStore">
 			<Data>0x90, 0x90, 0x90, 0x90, 0x90, 0x90, 0x90, 0x90, 0x90</Data>
 		</Version>
@@ -1016,8 +1016,8 @@
 				<Offset>0x1BA2FBB</Offset>
 			</Offsets>
 		</Version>
-		
-		
+
+
 		<Version Version="1.2448.0.0" ProcessType="Steam">
 			<Offsets>
 				<Offset>0x850CB9</Offset>
@@ -1095,7 +1095,7 @@
 		<Version Version="All" Game="Halo1">
 			<Data>0x90, 0x90, 0x90, 0x90, 0x90</Data>
 		</Version>
-		
+
 		<Version Version="All" Game="Halo2">
 			<Data>0x90, 0x90, 0x90, 0x90, 0x90</Data>
 		</Version>
@@ -4042,7 +4042,7 @@
 
 	<VersionedEntry Name="BSPdata" Type="offsetLengthPair">
 		<Version Version="1.2094.0.0" Game="Halo3ODST">
-			<offset>0xFAC0</offset> 
+			<offset>0xFAC0</offset>
 			<length>60</length>
 		</Version>
 		<Version Version="1.2448.0.0" Game="Halo3ODST">
@@ -4555,7 +4555,7 @@
 				<Length>8</Length>
 			</PreserveLocation>
 			<PreserveLocation>
-				<Offset>0x5AFD</Offset> 
+				<Offset>0x5AFD</Offset>
 				<!--moved-->
 				<Length>8</Length>
 			</PreserveLocation>
@@ -7460,7 +7460,7 @@
 			<shields>0xF0</shields>
 			<shieldCooldown>0x104</shieldCooldown>
 		</Version>
-		
+
 		<Version Version="All" Game="Halo3">
 			<!--confirmed 2448, 2645, 3272-->
 			<currentVehicleDatum>0x10</currentVehicleDatum>
@@ -9877,7 +9877,7 @@
 				<Offset>0x2D2497</Offset>
 			</Offsets>
 		</Version>
-		
+
 		<Version Version="1.3385.0.0" Game="Halo3ODST">
 			<Module>halo3odst.dll</Module>
 			<Offsets>
@@ -14363,7 +14363,7 @@
 		<Version Version="1.2448.0.0" Game="Halo2">
 			<Data>0xEB, 0x0A</Data>
 		</Version>
-		
+
 		<Version Version="1.3385.0.0" Game="Halo2">
 			<Data>0xEB, 0x0A</Data>
 		</Version>

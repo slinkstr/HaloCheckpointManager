@@ -15,7 +15,7 @@ private:
 		int64_t datumOffset;
 	};
 
-	GameState mGame; 
+	GameState mGame;
 
 	//data
 	std::shared_ptr<MultilevelPointer> playerDatumPointer;
@@ -80,7 +80,7 @@ public:
 	virtual Datum getPlayerDatum() override
 	{
 		Datum playerDatum; // inits to null datum
-		if (!playerDatumPointer->readData(&playerDatum)) PLOG_ERROR << "Failed to read playerDatum: " << MultilevelPointer::GetLastError(); 
+		if (!playerDatumPointer->readData(&playerDatum)) PLOG_ERROR << "Failed to read playerDatum: " << MultilevelPointer::GetLastError();
 		return playerDatum;
 	}
 

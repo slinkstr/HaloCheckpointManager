@@ -57,7 +57,7 @@ public:
         logging->SetConsoleLoggingLevel(plog::verbose);
 #endif
         std::shared_ptr<SharedMemoryInternal> sharedMem;
-        
+
         try
         {
             sharedMem = std::make_shared<SharedMemoryInternal>();
@@ -75,7 +75,7 @@ public:
         }
 
         std::string dirPath = sharedMem->HCMDirPath;
-       
+
 
         logging->initFileLogging(dirPath);
         logging->SetFileLoggingLevel(plog::verbose);
@@ -86,7 +86,7 @@ public:
         {
             // some very important services
             ModuleCache::initialize(); PLOGV << "moduleCache init"; // static singleton still.. blah
-            auto mhm = std::make_unique<ModuleHookManager>(); PLOGV << "mhm init"; // is a static singleton still.. blah 
+            auto mhm = std::make_unique<ModuleHookManager>(); PLOGV << "mhm init"; // is a static singleton still.. blah
             auto ver = std::make_shared<GetMCCVersion>(); PLOGV << "ver init";// gets the version of MCC that we're currently injected into
 
 
@@ -97,7 +97,7 @@ public:
             // parse it into a keyed map of data
             auto [dataMap, parsingErrors] = PointerDataParser::parseVersionedData(ver, pointerXMLData);
 
-            // store it 
+            // store it
             auto ptrStore = std::make_shared<PointerDataStore>(dataMap); PLOGV << "ptrStore init";
 
 
@@ -118,7 +118,7 @@ public:
             auto hotkeyDisabler = std::make_shared< TokenSharedRequestProvider>();
             auto control = std::make_shared<ControlServiceContainer>(ptrStore, hotkeyDisabler);
 
-     
+
             auto d3d = std::make_shared<D3D11Hook>(ptrStore); PLOGV << "d3d init"; // hooks d3d11 Present and ResizeBuffers
             auto imm = std::make_shared<ImGuiManager>(d3d, d3d->presentHookEvent); PLOGV << "imm init"; // sets up imgui context and fires off imgui render events
 
@@ -126,7 +126,7 @@ public:
             auto imes = std::reinterpret_pointer_cast<IMessagesGUI>(mes);
             auto exp = std::make_shared<RuntimeExceptionHandler>(mes); PLOGV << "exp init";// tells user if a cheat hook throws a runtime exception
             auto settings = std::make_shared<SettingsStateAndEvents>(std::make_shared<SettingsSerialiser>(dirPath, exp, mes)); PLOGV << "settings init";
-           
+
             auto mccStateHook = std::make_shared<MCCStateHook>(ptrStore, exp); PLOGV << "mccStateHook init";// fires event when game or level changes.
             auto guifail = std::make_shared<GUIServiceInfo>(mes); PLOGV << "guifail init"; // stores info about gui elements that failed to construct. starts empty, filled up later
             auto modal = std::make_shared<ModalDialogRenderer>(imm->ForegroundRenderEvent, control, hotkeyDisabler); PLOGV << "modal init"; // renders modal dialogs that can be called from optionalCheats
@@ -140,11 +140,11 @@ public:
             auto hke = std::make_shared<HotkeyEventsLambdas>(settings); // binds toggle hotkey events to lambdas of toggling settings etc
             auto hkd = std::make_shared<HotkeyDefinitions>(settings); PLOGV << "hkd init";
             auto hkm = std::make_shared<HotkeyManager>(imm->ForegroundRenderEvent, hkd, mes, dirPath, hotkeyDisabler); PLOGV << "hkm init"; // hotkey manager doesn't render but wants to poll inputs every frame to know if keys pressed etc
-            
+
             auto hkrimpl = std::make_unique<HotkeyRendererImpl>(imm->ForegroundRenderEvent, mes, hkm, hkd, hotkeyDisabler);
             auto hkr = std::make_shared<HotkeyRenderer>(std::move(hkrimpl)); PLOGV << "hkr init"; // render hotkeys and rebinding
-            
-        
+
+
             // set up rendering
             auto isCursorShowingPtr = ptrStore->getData<std::shared_ptr<MultilevelPointer>>("isCursorShowing");
             uintptr_t isCursorShowingResolved;
@@ -222,7 +222,7 @@ public:
 
                 }
             }
-            
+
 
             sharedMem->setStatusFlag(HCMInternalStatus::AllGood);
 
@@ -274,7 +274,7 @@ public:
 #ifdef HCM_DEBUG
         PLOG_DEBUG << "Closing console";
         logging->closeConsole();
-#endif 
+#endif
 
 	}
 

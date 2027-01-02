@@ -82,7 +82,7 @@ public:
 		commitValue(newValue);
 	}
 
-	
+
 	void resetToDefaultValue()
 	{
 		valueDisplay = defaultValue;
@@ -102,7 +102,7 @@ public:
 
 	std::string getOptionName() override { return mOptionName; } // used in serialisation and user facing error messages
 
-	// Should work for any type T that implements stringstream << 
+	// Should work for any type T that implements stringstream <<
 	void serialise(pugi::xml_node parent) override
 	{
 		auto node = parent.append_child(getOptionName().c_str());

@@ -27,16 +27,16 @@ private:
 
 	std::shared_ptr<OptionalCheatConstructor> constructorPimpl;
 public:
-	OptionalCheatManager(std::shared_ptr<IGUIRequiredServices>, std::shared_ptr<OptionalCheatInfo>,  
+	OptionalCheatManager(std::shared_ptr<IGUIRequiredServices>, std::shared_ptr<OptionalCheatInfo>,
 		/* rest is cheat construction stuff that will get stuffed into a DIContainer later*/
-		std::shared_ptr<SettingsStateAndEvents>, 
-		std::shared_ptr<PointerDataStore>, 
-		std::shared_ptr<IGetMCCVersion>, 
-		std::shared_ptr<IMCCStateHook>, 
-		std::shared_ptr<ISharedMemory>, 
-		std::shared_ptr<IMessagesGUI>, 
-		std::shared_ptr<RuntimeExceptionHandler>, 
-		std::string dirPath, 
+		std::shared_ptr<SettingsStateAndEvents>,
+		std::shared_ptr<PointerDataStore>,
+		std::shared_ptr<IGetMCCVersion>,
+		std::shared_ptr<IMCCStateHook>,
+		std::shared_ptr<ISharedMemory>,
+		std::shared_ptr<IMessagesGUI>,
+		std::shared_ptr<RuntimeExceptionHandler>,
+		std::string dirPath,
 		std::shared_ptr<ModalDialogRenderer> modal,
 		std::shared_ptr<ControlServiceContainer> control,
 		std::shared_ptr<RenderEvent> overlayRenderEvent,

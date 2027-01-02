@@ -7,8 +7,8 @@
 #ifndef PCH_H
 #define PCH_H
 
-// Windows 
-#define NOMINMAX 
+// Windows
+#define NOMINMAX
 #define WIN32_LEAN_AND_MEAN             // Exclude rarely-used stuff from Windows headers
 #include <windows.h>
 #include <Psapi.h>
@@ -80,7 +80,7 @@
 // directx
 #include <directxtk\SimpleMath.h>
 using namespace DirectX;
-#include "HCM_imconfig.h" 
+#include "HCM_imconfig.h"
 
 
 
