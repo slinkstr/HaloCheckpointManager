@@ -95,6 +95,7 @@ public:
 	std::shared_ptr<std::atomic<bool>> forceLaunchLocked         = std::make_shared<std::atomic<bool>>(false);
 	std::shared_ptr<std::atomic<bool>> setPlayerHealthLocked     = std::make_shared<std::atomic<bool>>(false);
 	std::shared_ptr<std::atomic<bool>> switchBSPLocked           = std::make_shared<std::atomic<bool>>(false);
+	std::shared_ptr<std::atomic<bool>> dumpCheckpointLocked      = std::make_shared<std::atomic<bool>>(false);
 	const std::map<SkullEnum, std::shared_ptr<std::atomic<bool>>> skullLocks = []
 		{
 			std::map<SkullEnum, std::shared_ptr<std::atomic<bool>>> locks;

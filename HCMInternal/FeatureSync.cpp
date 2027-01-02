@@ -2,6 +2,7 @@
 #include "FeatureSync.h"
 #include "ModuleHook.h"
 #include "MultilevelPointer.h"
+#include "CoopCheckpoint.h"
 
 // Protocol: HCM|v1|s<tag8>|q<seq>|t<tick>|<CMD>|<args..>
 //   HI[|<tag>:<seq>:<ms>..]           presence beacon, sent during a mission. Answers the last beacon of each peer:
@@ -117,16 +118,17 @@ private:
 
 	static inline const std::map<SyncedCommandType, SyncedCommandInfo> syncedCommands =
 	{
-		{ SyncedCommandType::teleport  , { "Force Teleport"   , 4, "teleport", true  } },
-		{ SyncedCommandType::teleportBy, { "Force Teleport"   , 5, "teleport", true  } },
-		{ SyncedCommandType::launch    , { "Force Launch"     , 4, "launch"  , true  } },
-		{ SyncedCommandType::launchBy  , { "Force Launch"     , 4, "launch"  , true  } },
-		{ SyncedCommandType::health    , { "Set Player Health", 3, "health"  , true  } },
-		{ SyncedCommandType::skull     , { "Skull"            , 2, "skull"   , true  } },
-		{ SyncedCommandType::bsp       , { "Switch BSP"       , 1, "bsp"     , false } },
-		{ SyncedCommandType::bspSet    , { "Switch BSP Set"   , 1, "bsp"     , false } },
-		{ SyncedCommandType::bspLoad   , { "Load BSP"         , 1, "bsp"     , false } },
-		{ SyncedCommandType::bspUnload , { "Unload BSP"       , 1, "bsp"     , false } },
+		{ SyncedCommandType::teleport      , { "Force Teleport"   , 4, "teleport", true  } },
+		{ SyncedCommandType::teleportBy    , { "Force Teleport"   , 5, "teleport", true  } },
+		{ SyncedCommandType::launch        , { "Force Launch"     , 4, "launch"  , true  } },
+		{ SyncedCommandType::launchBy      , { "Force Launch"     , 4, "launch"  , true  } },
+		{ SyncedCommandType::health        , { "Set Player Health", 3, "health"  , true  } },
+		{ SyncedCommandType::skull         , { "Skull"            , 2, "skull"   , true  } },
+		{ SyncedCommandType::bsp           , { "Switch BSP"       , 1, "bsp"     , false } },
+		{ SyncedCommandType::bspSet        , { "Switch BSP Set"   , 1, "bsp"     , false } },
+		{ SyncedCommandType::bspLoad       , { "Load BSP"         , 1, "bsp"     , false } },
+		{ SyncedCommandType::bspUnload     , { "Unload BSP"       , 1, "bsp"     , false } },
+		{ SyncedCommandType::dumpCheckpoint, { "Dump Checkpoint"  , 3, "dump"    , false } },
 	};
 
 	std::weak_ptr<IMessagesGUI> messagesGUIWeak;
@@ -473,6 +475,7 @@ private:
 			{ "launch"  , settings.forceLaunchLocked     },
 			{ "health"  , settings.setPlayerHealthLocked },
 			{ "bsp"     , settings.switchBSPLocked       },
+			{ "dump"    , settings.dumpCheckpointLocked  },
 		};
 		for (const auto& [skull, isLocked] : settings.skullLocks) { locks[std::format("skull|{}", magic_enum::enum_name(skull))] = isLocked; }
 		return locks;
@@ -757,6 +760,7 @@ private:
 			const auto& info = syncedCommands.at(syncedCommand->type);
 			const auto& args = syncedCommand->args;
 			if (syncedCommand->type == SyncedCommandType::skull) { return info.displayName + " " + args.at(0) + toOnOff(args.at(1)); }
+			if (syncedCommand->type == SyncedCommandType::dumpCheckpoint) { return info.displayName; }
 			return info.hasTarget ? info.displayName : info.displayName + " " + args.at(0);
 		}
 
@@ -778,6 +782,8 @@ private:
 		showMessage(text);
 		PLOG_INFO << "[Co-op sync] " << text;
 	}
+
+	static std::string toDelayText(uint32_t ticks) { return std::format(" in {} tick{}", ticks, ticks == 1 ? "" : "s"); }
 
 	void showCommandMessage(const std::string& command, const std::string& outcome)
 	{
@@ -854,7 +860,11 @@ private:
 
 	bool isSupportedCommand(const std::string& command) const
 	{
-		if (auto syncedCommand = SyncedCommand::fromText(command)) { return syncedCommand->args.size() == syncedCommands.at(syncedCommand->type).argCount; }
+		if (auto syncedCommand = SyncedCommand::fromText(command))
+		{
+			if (syncedCommand->type == SyncedCommandType::dumpCheckpoint) { return CoopCheckpoint::DumpCommand::fromSyncedCommand(*syncedCommand).has_value(); }
+			return syncedCommand->args.size() == syncedCommands.at(syncedCommand->type).argCount;
+		}
 
 		auto parts = splitPipes(command);
 		if (parts.size() == 2 && parts[0] == "cmd") { return syncedActions.contains(parts[1]); }
@@ -987,6 +997,7 @@ private:
 		if (!isSupportedCommand(exec.command))
 		{
 			PLOG_WARNING << std::format("[Co-op sync] {:08x} sent an unsupported command, HCM versions differ? {}", exec.senderTag, exec.command);
+			showMessage("Ignored a command that this HCM does not support.");
 			return;
 		}
 		if (exec.targetTick <= tick)
@@ -1002,7 +1013,7 @@ private:
 			updateInputLocks();
 			senderName = playerName(exec.senderTag);
 		}
-		showCommandMessage(exec.command, std::format(" from {} in {} ticks", senderName, exec.targetTick - tick));
+		showCommandMessage(exec.command, std::format(" from {}{}", senderName, toDelayText(exec.targetTick - tick)));
 	}
 
 	// Reverts and restarts rewind the tick counter, which would push a later command's target tick
@@ -1321,7 +1332,6 @@ public:
 		}
 
 		uint32_t leadTicks;
-		bool isPaused;
 		{
 			std::lock_guard<std::mutex> lock(stateMutex);
 			if (isAloneInMission()) { return false; }
@@ -1338,7 +1348,7 @@ public:
 				return true;
 			}
 
-			isPaused  = isPausedAsHost(tick);
+			bool isPaused = isPausedAsHost(tick);
 			leadTicks = isPaused ? 1 : getExecLeadTicks();
 			uint32_t targetTick = tick + leadTicks;
 			uint32_t seq = nextSeq++;
@@ -1356,7 +1366,7 @@ public:
 			queueSend(wire("EXEC|" + command, targetTick, seq));
 			updateInputLocks();
 		}
-		showCommandMessage(command, isPaused ? " on the next tick" : std::format(" in {} ticks", leadTicks));
+		showCommandMessage(command, toDelayText(leadTicks));
 		return true;
 	}
 };

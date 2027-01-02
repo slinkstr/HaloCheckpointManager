@@ -324,7 +324,7 @@ private:
 
 				case GUIElementEnum::dumpCheckpointGUI:
 					return std::optional<std::shared_ptr<IGUIElement>>(std::make_shared<GUISimpleButton<true>>
-						(game, ToolTipCollection("Dumps your current last checkpoint to the HCM checkpoint library for later use"), RebindableHotkeyEnum::dumpCheckpoint, "Dump Checkpoint", settings->dumpCheckpointEvent));
+						(game, ToolTipCollection("Dumps your current last checkpoint to the HCM checkpoint library for later use.\nIn co-op every player dumps it, with an automatic name."), RebindableHotkeyEnum::dumpCheckpoint, "Dump Checkpoint", settings->dumpCheckpointEvent, settings->dumpCheckpointLocked));
 
 				case GUIElementEnum::dumpCheckpointSettingsSubheading:
 					return std::optional<std::shared_ptr<IGUIElement>>(std::make_shared<GUISubHeading<false>>

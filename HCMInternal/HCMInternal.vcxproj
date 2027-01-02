@@ -351,6 +351,7 @@
     <ClInclude Include="SkullEnum.h" />
     <ClInclude Include="SkullSwitch.h" />
     <ClInclude Include="SyncedCommand.h" />
+    <ClInclude Include="CoopCheckpoint.h" />
     <ClInclude Include="SkullToggler.h" />
     <ClInclude Include="SliderParam.h" />
     <ClInclude Include="SoftCeilingData.h" />

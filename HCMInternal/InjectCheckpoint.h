@@ -22,6 +22,7 @@
 #include "GetCurrentDifficulty.h"
 #include "CheckpointInjectionLogger.h"
 #include "DirPathContainer.h"
+#include "CoopCheckpoint.h"
 
 class InjectCheckpoint : public IOptionalCheat {
 private:
@@ -229,6 +230,8 @@ private:
 					if (err) throw HCMRuntimeException(std::format("error loading preserveLocation data! code: {}", err));
 				}
 			}
+
+			CoopCheckpoint::clearId(checkpointData);
 
 			// zero out last 10 bytes
 			for (auto it = checkpointData.rbegin(); it != checkpointData.rbegin() + 10; ++it)

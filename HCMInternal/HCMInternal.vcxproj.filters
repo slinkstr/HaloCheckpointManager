@@ -157,6 +157,9 @@
     <ClInclude Include="SyncedCommand.h">
       <Filter>Services</Filter>
     </ClInclude>
+    <ClInclude Include="CoopCheckpoint.h">
+      <Filter>Services</Filter>
+    </ClInclude>
     <ClInclude Include="CoopSyncStatus.h">
       <Filter>Services</Filter>
     </ClInclude>
