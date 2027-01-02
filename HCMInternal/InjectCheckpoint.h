@@ -330,12 +330,11 @@ private:
 		{
 			PLOG_VERBOSE << "setting SHA data";
 			// zero out SHA bytes in checkpoint Data
-			for (auto it = checkpointData.begin() + mSHAdata->offset; it <= checkpointData.begin() + mSHAdata->offset + mSHAdata->length; ++it)
+			for (auto it = checkpointData.begin() + mSHAdata->offset; it < checkpointData.begin() + mSHAdata->offset + mSHAdata->length; ++it)
 			{
 				*it = 0;
 			}
-			std::vector<byte> SHAout;
-			SHAout.reserve(mSHAdata->length);
+			std::vector<byte> SHAout(SHA_DIGEST_LENGTH);
 
 			SHA1(checkpointData.data(), checkpointLength, SHAout.data());		// compute sha
 
