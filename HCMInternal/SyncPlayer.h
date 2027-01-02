@@ -4,6 +4,7 @@
 #include <set>
 #include <utility>
 #include "SyncMessage.h"
+#include "TickLateness.h"
 
 enum class SyncPlayerStatus { synced, loading, atMenu, waitingForMission, interrupted, noHcm, otherVersion };
 
@@ -28,6 +29,10 @@ private:
 	uint64_t lastPingMs      = 0;
 	uint64_t lastAnsweredSeq = 0;
 	std::deque<uint64_t> roundTripsMs;
+
+	uint32_t lastPingTick = 0;
+	TickLateness lateness;                     // of this player's pings
+	std::optional<uint32_t> reportedLateTicks; // of this PC's pings at this player
 
 	uint64_t highestSeq = 0;
 	std::set<uint64_t> recentSequences;
@@ -66,8 +71,27 @@ public:
 		return true;
 	}
 
-	void onPingAnswer(uint64_t seq, uint64_t roundTripMs)
+	// For the tick of a ping that onPing accepted. Not while this PC is paused: everyone stands on the same tick then.
+	void measureLateness(uint32_t pingTick, uint32_t ownTick, bool isRunning, uint64_t now, uint64_t runningMs)
 	{
+		bool hasJumped = pingTick < lastPingTick || lastPingTick == 0;
+		lastPingTick   = pingTick;
+		if (hasJumped) { lateness.discard(now); }
+		if (pingTick == 0 || ownTick == 0 || !isRunning) { return; }
+		lateness.add(ownTick, pingTick, now, runningMs);
+	}
+
+	void discardLateness(uint64_t now)
+	{
+		lateness.discard(now);
+		reportedLateTicks.reset();
+	}
+
+	std::optional<uint32_t> getReportedLateTicks() const { return reportedLateTicks; }
+
+	void onPingAnswer(uint64_t seq, uint64_t roundTripMs, std::optional<uint32_t> lateTicks)
+	{
+		reportedLateTicks = lateTicks;
 		if (seq <= lastAnsweredSeq) { return; }
 		lastAnsweredSeq = seq;
 		roundTripsMs.push_back(roundTripMs);
@@ -96,10 +120,10 @@ public:
 	// A player without HCM never reads the packets, so they pile up there and have to stay few.
 	bool isHcmKnown(uint64_t now) const { return lastMessageMs != 0 && now < lastMessageMs + kForgetHcmAfterMs; }
 
-	std::optional<SyncPing::Answer> makePingAnswer(uint64_t peerId, uint64_t now) const
+	std::optional<SyncPing::Answer> makePingAnswer(uint64_t peerId, uint64_t now, uint64_t runningMs) const
 	{
 		if (lastPingMs == 0) { return std::nullopt; }
-		return SyncPing::Answer{ peerId, lastPingSeq, (uint32_t)(now - lastPingMs) };
+		return SyncPing::Answer{ peerId, lastPingSeq, (uint32_t)(now - lastPingMs), lateness.getWorst(runningMs) };
 	}
 
 	std::optional<uint64_t> getRoundTripMs() const

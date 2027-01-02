@@ -11,10 +11,11 @@
 // so it has no dependency on the game or MCC and can be tested on its own.
 //
 // HCM|v2|s<tag8>|q<seq>|t<tick>|<kind>|<args..>
-//   HI|<state>[|<peer id>:<seq>:<ms>..]  ping. Answers the newest ping of each player: its seq and how long ago it arrived
-//   EXEC|<command>                       runs a command at the tick of the message
-//   ASK|<command>                        asks a player to prepare for a command, which is sent once everyone is ready
-//   READY|<seq of the ASK>|<0/1>         answers an ASK
+//   HI|<state>[|<peer id>:<seq>:<ms>:<late ticks>..]  ping. Answers the newest ping of each player: its seq, how long ago it
+//                                                     arrived, and how late that player's pings arrive at worst (- if unknown)
+//   EXEC|<command>                                    runs a command at the tick of the message
+//   ASK|<command>                                     asks a player to prepare for a command, which is sent once everyone is ready
+//   READY|<seq of the ASK>|<0/1>                      answers an ASK
 
 template<typename T>
 std::optional<T> parseNumber(std::string_view text, int base = 10)
@@ -101,6 +102,7 @@ struct SyncPing
 		uint64_t peerId = 0;
 		uint64_t seq    = 0;
 		uint32_t heldMs = 0;
+		std::optional<uint32_t> lateTicks;
 	};
 
 	SyncPlayerState state = SyncPlayerState::off;
@@ -120,7 +122,11 @@ struct SyncPing
 	std::string toArgs() const
 	{
 		std::string args(toText(state));
-		for (const auto& answer : answers) { args += std::format("|{:016x}:{}:{}", answer.peerId, answer.seq, answer.heldMs); }
+		for (const auto& answer : answers)
+		{
+			std::string lateTicks = answer.lateTicks ? std::to_string(*answer.lateTicks) : std::string(kUnknown);
+			args += std::format("|{:016x}:{}:{}:{}", answer.peerId, answer.seq, answer.heldMs, lateTicks);
+		}
 		return args;
 	}
 
@@ -141,6 +147,8 @@ struct SyncPing
 	}
 
 private:
+	static constexpr std::string_view kUnknown = "-";
+
 	static std::optional<SyncPlayerState> parseState(std::string_view text)
 	{
 		for (auto state : { SyncPlayerState::off, SyncPlayerState::menu, SyncPlayerState::loading, SyncPlayerState::mission })
@@ -153,12 +161,14 @@ private:
 	static std::optional<Answer> parseAnswer(std::string_view text)
 	{
 		auto fields = splitText(text, ':');
-		if (fields.size() != 3) { return std::nullopt; }
-		auto peerId = parseNumber<uint64_t>(fields[0], 16);
-		auto seq    = parseNumber<uint64_t>(fields[1]);
-		auto heldMs = parseNumber<uint32_t>(fields[2]);
-		if (!peerId || !seq || !heldMs) { return std::nullopt; }
-		return Answer{ *peerId, *seq, *heldMs };
+		if (fields.size() != 4) { return std::nullopt; }
+		auto peerId    = parseNumber<uint64_t>(fields[0], 16);
+		auto seq       = parseNumber<uint64_t>(fields[1]);
+		auto heldMs    = parseNumber<uint32_t>(fields[2]);
+		auto lateTicks = parseNumber<uint32_t>(fields[3]);
+		if (!peerId || !seq || !heldMs)           { return std::nullopt; }
+		if (!lateTicks && fields[3] != kUnknown) { return std::nullopt; }
+		return Answer{ *peerId, *seq, *heldMs, lateTicks };
 	}
 };
 

@@ -26,10 +26,8 @@ static constexpr uint64_t kAskIntervalMs         = 100;
 
 static constexpr uint64_t kMenuSettleMs        = 3000; // the state can flicker while a mission loads
 static constexpr uint64_t kStatusIntervalMs    = 250;
-static constexpr double   kDefaultLeadSeconds  = 2;   // until the round trip to a player is known
-static constexpr double   kRoundTripMultiplier = 1.25;
-static constexpr double   kMinExecLeadSeconds  = 0.5; // in game time
-static constexpr double   kMaxTargetSeconds    = 4;   // how far ahead another player can schedule a command
+static constexpr double   kMaxLeadSeconds      = 2;
+static constexpr double   kMaxTargetSeconds    = 4;  // how far ahead another player can schedule a command. The PCs are never on the same tick
 static constexpr size_t   kMaxPendingPerPlayer = 32;
 static constexpr double   kMaxLeadSpeed        = 10; // the game cannot reach much higher speeds, and the delay would only grow
 static constexpr uint32_t kTickReadJitter      = 2;  // the tick is read on two threads
@@ -160,6 +158,8 @@ private:
 	uint32_t currentTick = 0; // 0 outside a mission
 	uint32_t lastAppliedTick = 0;
 	uint64_t lastTickChangeMs = 0;
+	uint64_t runningMs = 0; // real time that passed while the game was not paused
+	uint64_t lastRunningUpdateMs = realTimeMs();
 	bool isEntryCheckPending = true;
 	bool isPlayerListKnown = false;
 	uint64_t ownPeerId = 0;
@@ -315,6 +315,8 @@ private:
 			switch (player.getStatus(now))
 			{
 			case SyncPlayerStatus::synced:
+				if (getExecLeadTicks(player) > kMaxLeadSeconds * getTicksPerRealSecond()) { return std::format("connection to {} is too slow", name); }
+				break;
 			case SyncPlayerStatus::atMenu:            break;
 			case SyncPlayerStatus::loading:           return std::format("{} is still loading", name);
 			case SyncPlayerStatus::waitingForMission: return std::format("{} is not in the mission yet", name);
@@ -486,19 +488,6 @@ private:
 
 	double getTicksPerSecond() const { return getCurrentGame() == GameState(GameState::Value::Halo1) ? 30 : 60; }
 
-	double getDeliverySeconds() const
-	{
-		double leadSeconds = 0;
-		for (const auto& [peerId, player] : players)
-		{
-			if (player.hasLeftMission()) { continue; }
-			auto roundTripMs = player.getRoundTripMs();
-			double playerLeadSeconds = roundTripMs ? *roundTripMs / 1000.0 * kRoundTripMultiplier : kDefaultLeadSeconds;
-			leadSeconds = std::max(leadSeconds, playerLeadSeconds);
-		}
-		return leadSeconds;
-	}
-
 	double getTicksPerRealSecond() const { return getTicksPerSecond() * std::clamp(getGameSpeed(), 1.0, kMaxLeadSpeed); }
 
 	uint64_t getHoldPauseMs() const
@@ -511,10 +500,33 @@ private:
 		return holdMs;
 	}
 
-	// Message delivery takes the same real time at any game speed.
+	uint32_t getExecLeadTicks(const SyncPlayer& player) const
+	{
+		return getCommandLeadTicks(player.getReportedLateTicks(), getTicksPerRealSecond());
+	}
+
 	uint32_t getExecLeadTicks() const
 	{
-		return (uint32_t)(getTicksPerSecond() * std::max(kMinExecLeadSeconds, getDeliverySeconds() * std::min(getGameSpeed(), kMaxLeadSpeed)));
+		uint32_t leadTicks = 0;
+		for (const auto& [peerId, player] : players)
+		{
+			if (!player.hasLeftMission()) { leadTicks = std::max(leadTicks, getExecLeadTicks(player)); }
+		}
+		return leadTicks;
+	}
+
+	bool isRunning() const { return realTimeMs() < lastTickChangeMs + kPauseSettleMs; }
+
+	void updateRunningTime(uint64_t now)
+	{
+		if (isRunning()) { runningMs += now - lastRunningUpdateMs; }
+		lastRunningUpdateMs = now;
+	}
+
+	void discardLateness()
+	{
+		uint64_t now = realTimeMs();
+		for (auto& [peerId, player] : players) { player.discardLateness(now); }
 	}
 
 	SyncPlayerState getOwnState(uint64_t now) const
@@ -535,7 +547,7 @@ private:
 		SyncPing ping{ state };
 		for (const auto& [peerId, player] : players)
 		{
-			if (auto answer = player.makePingAnswer(peerId, now)) { ping.answers.push_back(*answer); }
+			if (auto answer = player.makePingAnswer(peerId, now, runningMs)) { ping.answers.push_back(*answer); }
 		}
 
 		std::erase_if(sentPings, [now](const auto& sent) { return now > sent.second + kUnknownPingIntervalMs; });
@@ -591,6 +603,7 @@ private:
 		{
 			std::lock_guard<std::mutex> lock(stateMutex);
 			uint64_t now = realTimeMs();
+			updateRunningTime(now);
 			messages.swap(outbox);
 			addDueCommands(messages, now);
 			addDuePings(messages, now);
@@ -672,13 +685,14 @@ private:
 		bool hadLeft = player.hasLeftMission();
 		if (!player.onPing(ping->state, message.seq, now, currentTick != 0)) { return; }
 		if (!hadLeft && player.hasLeftMission()) { PLOG_INFO << "[Co-op sync] a player left the mission"; }
+		player.measureLateness(message.tick, currentTick, isRunning(), now, runningMs);
 
 		for (const auto& answer : ping->answers)
 		{
 			if (answer.peerId != ownPeerId) { continue; }
 			auto sent = sentPings.find(answer.seq);
 			if (sent == sentPings.end() || now < sent->second + answer.heldMs) { continue; }
-			player.onPingAnswer(answer.seq, now - sent->second - answer.heldMs);
+			player.onPingAnswer(answer.seq, now - sent->second - answer.heldMs, answer.lateTicks);
 		}
 	}
 
@@ -1116,6 +1130,7 @@ private:
 					due.push_back(exec);
 					return true;
 				});
+			if (std::any_of(due.begin(), due.end(), changesTickTiming)) { discardLateness(); }
 		}
 
 		std::sort(due.begin(), due.end(), [](const PendingExec& a, const PendingExec& b)
@@ -1155,7 +1170,8 @@ private:
 		bool isBackwards = tick < currentTick;
 		if (isBackwards && tick != 0 && currentTick - tick <= kTickReadJitter) { return; }
 
-		if (isBackwards) { lastAppliedTick = 0; }
+		if (isBackwards)                     { lastAppliedTick = 0; }
+		if (isBackwards || currentTick == 0) { discardLateness(); }
 		currentTick      = tick;
 		lastTickChangeMs = realTimeMs();
 	}

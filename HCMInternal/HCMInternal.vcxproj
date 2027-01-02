@@ -391,6 +391,7 @@
     <ClInclude Include="PacketChannel.h" />
     <ClInclude Include="SyncMessage.h" />
     <ClInclude Include="SyncPlayer.h" />
+    <ClInclude Include="TickLateness.h" />
     <ClInclude Include="GetCurrentBSP.h" />
     <ClInclude Include="GetCurrentRNG.h" />
     <ClInclude Include="GUIComboEnumWithChildren.h" />
