@@ -52,7 +52,7 @@ private:
 			if (settings->forceLaunchApplyToPlayer->GetValue())
 			{
 				lockOrThrow(getPlayerDatumWeak, getPlayerDatum);
-				datumToLaunch = getPlayerDatum->getLocalPlayerDatum();
+				datumToLaunch = getPlayerDatum->getPlayerDatum();
 			}
 			else
 			{

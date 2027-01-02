@@ -9,7 +9,6 @@ public:
 	class IGetPlayerDatumImpl {
 	public:
 		virtual Datum getPlayerDatum() = 0;
-		virtual Datum getLocalPlayerDatum() = 0;
 		virtual std::vector<Datum> getAllPlayerDatums() = 0;
 	};
 
@@ -20,13 +19,11 @@ public:
 	GetPlayerDatum(GameState game, IDIContainer& dicon);
 	~GetPlayerDatum();
 
-	// In co-op this is the host's player on every PC. Synced features rely on every PC getting the same one.
+	// The player of this PC, so a different one on every PC in co-op. Without a known player record layout it can be the host's.
+	// Null if it cannot be told. Never throws, because a trigger check hook that fails changes the game's result and desyncs co-op.
 	Datum getPlayerDatum() { return pimpl->getPlayerDatum(); }
 
-	// The player of this PC.
-	Datum getLocalPlayerDatum() { return pimpl->getLocalPlayerDatum(); } // throws HCMRuntimes
-
-	// Every living player, the same on every PC. Only getPlayerDatum() in games without a known player record layout.
+	// Every living player, the same on every PC. Only one player in games without a known player record layout.
 	std::vector<Datum> getAllPlayerDatums() { return pimpl->getAllPlayerDatums(); } // throws HCMRuntimes
 
 	virtual std::string_view getName() override { return nameof(GetPlayerDatum); }

@@ -36,22 +36,46 @@ private:
 		Datum datum;
 	};
 
-	// The first record always counts as a player, because its network id may be missing in a solo game.
-	std::vector<Player> readPlayers() const
+	uintptr_t resolveFirstRecord() const
 	{
 		uintptr_t firstDatumAddress;
 		if (!playerDatumPointer->resolve(&firstDatumAddress)) { throw HCMRuntimeException(std::format("Failed to resolve playerDatum: {}", MultilevelPointer::GetLastError())); }
+		return firstDatumAddress - recordLayout->datumOffset;
+	}
 
-		std::vector<Player> players;
-		uintptr_t firstRecord = firstDatumAddress - recordLayout->datumOffset;
+	// The first record always counts as a player, because its network id may be missing in a solo game.
+	std::optional<Player> readPlayer(uintptr_t firstRecord, int index) const
+	{
+		uintptr_t record = firstRecord + index * recordLayout->size;
+		uint64_t netId = readFrom<uint64_t>(record + recordLayout->netIdOffset);
+		if (index > 0 && netId == 0) { return std::nullopt; }
+		return Player{ netId, readFrom<Datum>(record + recordLayout->datumOffset) };
+	}
+
+	Datum readFirstPlayerDatum() const
+	{
+		Datum playerDatum; // inits to null datum
+		if (!playerDatumPointer->readData(&playerDatum)) { PLOG_ERROR << "Failed to read playerDatum: " << MultilevelPointer::GetLastError(); }
+		return playerDatum;
+	}
+
+	Datum findLocalPlayerDatum() const // throws HCMRuntimes
+	{
+		uint64_t ownNetId = localPlayerNetId->load();
+		if (!recordLayout || ownNetId == 0) { return readFirstPlayerDatum(); }
+
+		// Stops at the own record, because trigger checks call this many times per tick.
+		uintptr_t firstRecord = resolveFirstRecord();
+		bool hasOtherPlayers = false;
 		for (int i = 0; i < kMaxPlayers; i++)
 		{
-			uintptr_t record = firstRecord + i * recordLayout->size;
-			uint64_t netId = readFrom<uint64_t>(record + recordLayout->netIdOffset);
-			if (i > 0 && netId == 0) { continue; }
-			players.push_back({ netId, readFrom<Datum>(record + recordLayout->datumOffset) });
+			auto player = readPlayer(firstRecord, i);
+			if (!player) { continue; }
+			if (player->netId == ownNetId) { return player->datum; }
+			if (i > 0) { hasOtherPlayers = true; }
 		}
-		return players;
+		if (hasOtherPlayers) { throw HCMRuntimeException("Could not tell which player is yours"); }
+		return readFirstPlayerDatum();
 	}
 
 public:
@@ -79,33 +103,24 @@ public:
 
 	virtual Datum getPlayerDatum() override
 	{
-		Datum playerDatum; // inits to null datum
-		if (!playerDatumPointer->readData(&playerDatum)) PLOG_ERROR << "Failed to read playerDatum: " << MultilevelPointer::GetLastError();
-		return playerDatum;
-	}
-
-	virtual Datum getLocalPlayerDatum() override
-	{
-		uint64_t ownNetId = localPlayerNetId->load();
-		if (!recordLayout || ownNetId == 0) { return getPlayerDatum(); }
-
-		auto players = readPlayers();
-		for (const auto& player : players)
+		try { return findLocalPlayerDatum(); }
+		catch (HCMRuntimeException& ex)
 		{
-			if (player.netId == ownNetId) { return player.datum; }
+			PLOG_ERROR << "Could not get the local player: " << ex.what();
+			return {};
 		}
-		if (players.size() > 1) { throw HCMRuntimeException("Could not tell which player is yours"); }
-		return getPlayerDatum();
 	}
 
 	virtual std::vector<Datum> getAllPlayerDatums() override
 	{
-		if (!recordLayout) { return { getPlayerDatum() }; }
+		if (!recordLayout) { return { readFirstPlayerDatum() }; }
 
 		std::vector<Datum> datums;
-		for (const auto& player : readPlayers())
+		uintptr_t firstRecord = resolveFirstRecord();
+		for (int i = 0; i < kMaxPlayers; i++)
 		{
-			if (!player.datum.isNull()) { datums.push_back(player.datum); }
+			auto player = readPlayer(firstRecord, i);
+			if (player && !player->datum.isNull()) { datums.push_back(player->datum); }
 		}
 		return datums;
 	}

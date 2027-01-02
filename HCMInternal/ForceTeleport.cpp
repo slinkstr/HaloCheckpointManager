@@ -55,7 +55,7 @@ private:
 			if (settings->forceTeleportApplyToPlayer->GetValue())
 			{
 				lockOrThrow(getPlayerDatumWeak, getPlayerDatum);
-				datumToTeleport = getPlayerDatum->getLocalPlayerDatum();
+				datumToTeleport = getPlayerDatum->getPlayerDatum();
 			}
 			else
 			{
@@ -111,12 +111,13 @@ private:
 			if (settings->forceTeleportApplyToPlayer)
 			{
 				lockOrThrow(getPlayerDatumWeak, getPlayerDatum);
-				datumToFill = getPlayerDatum->getLocalPlayerDatum();
+				datumToFill = getPlayerDatum->getPlayerDatum();
 			}
 			else
 			{
 				datumToFill = settings->forceTeleportCustomObject->GetValue();
 			}
+			if (datumToFill.isNull()) { throw HCMRuntimeException("Null object datum!"); }
 
 			lockOrThrow(getObjectPhysicsWeak, getObjectPhysics);
 			const auto* currentPosition = getObjectPhysics->getObjectPosition(datumToFill);
@@ -219,7 +220,7 @@ public:
 	virtual void teleportPlayerTo(SimpleMath::Vector3 position) override
 	{
 		lockOrThrow(getPlayerDatumWeak, getPlayerDatum);
-		auto playerDatum = getPlayerDatum->getLocalPlayerDatum();
+		auto playerDatum = getPlayerDatum->getPlayerDatum();
 		if (playerDatum.isNull()) throw HCMRuntimeException("Null player datum!");
 		requestTeleportToAbsolute(position, playerDatum);
 	}
@@ -286,7 +287,7 @@ void ForceTeleportSimple::requestTeleportRelativeToPlayer(SimpleMath::Vector3 co
 
 
 	lockOrThrow(getPlayerDatumWeak, getPlayerDatum);
-	Datum playerDatum = getPlayerDatum->getLocalPlayerDatum();
+	Datum playerDatum = getPlayerDatum->getPlayerDatum();
 	if (playerDatum.isNull()) { throw HCMRuntimeException("Null player datum!"); }
 	if (entityToTeleport.isNull()) { throw HCMRuntimeException("Null object datum!"); }
 
