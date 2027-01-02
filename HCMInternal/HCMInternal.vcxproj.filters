@@ -154,6 +154,12 @@
     <ClInclude Include="FeatureSync.h">
       <Filter>Services</Filter>
     </ClInclude>
+    <ClInclude Include="PacketChannel.h">
+      <Filter>Services</Filter>
+    </ClInclude>
+    <ClInclude Include="SyncMessage.h">
+      <Filter>Services</Filter>
+    </ClInclude>
     <ClInclude Include="SyncedCommand.h">
       <Filter>Services</Filter>
     </ClInclude>
@@ -1144,6 +1150,9 @@
       <Filter>Classes</Filter>
     </ClCompile>
     <ClCompile Include="FeatureSync.cpp">
+      <Filter>Services</Filter>
+    </ClCompile>
+    <ClCompile Include="PacketChannel.cpp">
       <Filter>Services</Filter>
     </ClCompile>
     <ClCompile Include="ModuleCache.cpp">

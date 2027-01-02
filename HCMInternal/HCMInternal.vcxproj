@@ -388,6 +388,8 @@
     <ClInclude Include="DisableScreenEffects.h" />
     <ClInclude Include="EditPlayerViewAngle.h" />
     <ClInclude Include="FeatureSync.h" />
+    <ClInclude Include="PacketChannel.h" />
+    <ClInclude Include="SyncMessage.h" />
     <ClInclude Include="GetCurrentBSP.h" />
     <ClInclude Include="GetCurrentRNG.h" />
     <ClInclude Include="GUIComboEnumWithChildren.h" />
@@ -682,6 +684,7 @@
     <ClCompile Include="DisableScreenEffects.cpp" />
     <ClCompile Include="EditPlayerViewAngle.cpp" />
     <ClCompile Include="FeatureSync.cpp" />
+    <ClCompile Include="PacketChannel.cpp" />
     <ClCompile Include="GetCurrentBSP.cpp" />
     <ClCompile Include="GetCurrentRNG.cpp" />
     <ClCompile Include="HideHUD.cpp" />

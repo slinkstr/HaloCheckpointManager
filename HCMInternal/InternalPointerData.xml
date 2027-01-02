@@ -14517,6 +14517,53 @@
 		</Version>
 	</VersionedEntry>
 
+	<!--global slot, leads to the co-op roster. At +0x498 in the object: 16 entries of 0x20 bytes (+0x0 chat id, +0x8 network id), then the player count-->
+	<VersionedEntry Name="coopContextGlobal" Type="MultilevelPointer::ExeOffset">
+		<Version Version="1.3528.0.0" ProcessType="Steam">
+			<Offsets>
+				<Offset>0x4000D08</Offset>
+			</Offsets>
+		</Version>
+	</VersionedEntry>
+
+	<!--import slot of halonetworklayer_ship.dll ordinal 109, which lists the network ids of the session members-->
+	<VersionedEntry Name="getSessionMembersImport" Type="MultilevelPointer::ExeOffset">
+		<Version Version="1.3528.0.0" ProcessType="Steam">
+			<Offsets>
+				<Offset>0x286A4D0</Offset>
+			</Offsets>
+		</Version>
+	</VersionedEntry>
+
+	<!--global slot holding MCC's game packet manager ptr, shared by all games. null until MCC creates it-->
+	<VersionedEntry Name="networkManagerGlobal" Type="MultilevelPointer::ExeOffset">
+		<Version Version="1.3528.0.0" ProcessType="Steam">
+			<Offsets>
+				<Offset>0x40016B0</Offset>
+			</Offsets>
+		</Version>
+	</VersionedEntry>
+
+	<!--sends a game packet: (manager, network id, buffer, size, reliable, channel)
+	scan nw "40 53 55 56 57 41 56 48 83 ec 60 48 c7 44 24 38 fe ff ff ff", first of two results-->
+	<VersionedEntry Name="networkSendFunction" Type="MultilevelPointer::ExeOffset">
+		<Version Version="1.3528.0.0" ProcessType="Steam">
+			<Offsets>
+				<Offset>0x474244</Offset>
+			</Offsets>
+		</Version>
+	</VersionedEntry>
+
+	<!--reads a waiting game packet: (manager, buffer, size, out network id, channel), returns the size or 0
+	scan nw "48 8b 07 44 38 35 ** ** ** ** 75 ** 3c 03 74", function starts 0x85 above-->
+	<VersionedEntry Name="networkReceiveFunction" Type="MultilevelPointer::ExeOffset">
+		<Version Version="1.3528.0.0" ProcessType="Steam">
+			<Offsets>
+				<Offset>0x4743D0</Offset>
+			</Offsets>
+		</Version>
+	</VersionedEntry>
+
 	<!--after the call that reads a received message's text into the std::string at [rbp+0x70].
 	scan nw "90 4c 39 b5 80 00 00 00 0f 84"-->
 	<VersionedEntry Name="chatExtractReturn" Type="MultilevelPointer::ExeOffset">
